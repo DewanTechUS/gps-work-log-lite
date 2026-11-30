@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.1.3';
+  const APP_VERSION = '2.2.0';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -423,14 +423,16 @@
       weekHours.set(key, after);
       const reg = thr > 0 ? Math.max(0, Math.min(after, thr) - Math.min(before, thr)) : h;
       e.regularHours = reg;
-      e.overtimeHours = Math.max(0, h - reg);
+      // Ignore floating-point dust (e.g. 1e-15 h) so a shift never shows "0.00 h overtime".
+      e.overtimeHours = h - reg > 1e-6 ? h - reg : 0;
+      if (e.overtimeHours === 0) e.regularHours = h;
       // Each shift's pay is rounded to the cent (like a pay stub line), and every total is the
       // sum of those rounded amounts, so the dashboard, history, report and CSV always agree.
-      const regPay = cents(reg * rate);
+      const regPay = cents(e.regularHours * rate);
       const otPay = cents(e.overtimeHours * rate * mult);
       e.pay = cents(regPay + otPay);
       t.paidMs += e.paidMs; t.grossMs += e.grossMs; t.paidBreakMs += e.paidBreakMs; t.unpaidBreakMs += e.unpaidBreakMs;
-      t.regularHours += reg; t.overtimeHours += e.overtimeHours;
+      t.regularHours += e.regularHours; t.overtimeHours += e.overtimeHours;
       t.regularPay = cents(t.regularPay + regPay); t.overtimePay = cents(t.overtimePay + otPay);
     });
     entries.forEach(e => {
