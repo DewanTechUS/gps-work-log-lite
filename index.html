@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>GPS Work Log Lite · by Dewan Mahmud</title>
+  <meta name="description" content="GPS Work Log Lite — punch in and out with GPS, track breaks, manual shifts, estimated pay and printable work reports. Works offline on phone, tablet and desktop." />
+  <meta name="author" content="Dewan Mahmud" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="color-scheme" content="light" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Work Log" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="GPS Work Log Lite" />
+  <meta property="og:description" content="GPS shift tracker with breaks, manual shifts, estimated pay and printable reports. Built by Dewan Mahmud." />
+  <meta property="og:url" content="https://dewantechus.github.io/gps-work-log-lite/" />
+  <meta property="og:image" content="https://dewantechus.github.io/gps-work-log-lite/assets/og-image.png" />
+  <meta property="og:image:width" content="1180" />
+  <meta property="og:image:height" content="820" />
+  <meta property="og:image:alt" content="GPS Work Log Lite dashboard showing current shift, pay estimates and shift history" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://dewantechus.github.io/gps-work-log-lite/" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="report.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+    </button>
+    <div class="brand">
+      <img src="assets/app-logo.png" alt="" class="brand-logo" width="40" height="40" />
+      <div class="brand-text">
+        <h1>GPS Work Log Lite</h1>
+        <p>Shift tracking, pay estimates &amp; reports</p>
+      </div>
+    </div>
+    <strong id="statusBadge" class="badge off" aria-live="polite">Off Duty</strong>
+  </header>
+
+  <div class="shell">
+    <nav id="sidebar" class="sidebar" aria-label="Main menu">
+      <div class="sidebar-head">
+        <span>Menu</span>
+        <button class="icon-btn close-menu-btn" type="button" data-action="close-menu" aria-label="Close menu">×</button>
+      </div>
+      <div class="nav-group">
+        <span class="nav-label">Reports</span>
+        <button type="button" class="nav-item" data-action="open-report">Generate Report</button>
+        <button type="button" class="nav-item" data-action="export-csv">Export CSV</button>
+        <button type="button" class="nav-item" data-action="copy-summary">Copy Summary</button>
+      </div>
+      <div class="nav-group">
+        <span class="nav-label">Setup</span>
+        <button type="button" class="nav-item" data-action="open-report-setup">Report Setup</button>
+        <button type="button" class="nav-item" data-action="open-pay-setup">Pay Setup</button>
+        <button type="button" class="nav-item" data-action="enable-notifications">Notifications</button>
+        <button type="button" id="installBtn" class="nav-item" data-action="install" hidden>Install App</button>
+      </div>
+      <div class="nav-group">
+        <span class="nav-label">Data</span>
+        <button type="button" class="nav-item" data-action="backup">Backup (download)</button>
+        <button type="button" class="nav-item" data-action="restore">Restore from backup</button>
+        <button type="button" class="nav-item" data-action="open-status">Work Status Checks</button>
+        <button type="button" class="nav-item" data-action="open-terms">Backup &amp; Accuracy Notice</button>
+        <button type="button" class="nav-item danger-text" data-action="clear-all">Clear all data</button>
+      </div>
+    </nav>
+    <div id="sidebarScrim" class="sidebar-scrim" data-action="close-menu" hidden></div>
+
+    <main id="main" class="content" tabindex="-1">
+      <!-- Current shift -->
+      <section class="panel clock-panel" aria-labelledby="currentShiftTitle">
+        <div class="panel-head">
+          <h2 id="currentShiftTitle">Current Shift</h2>
+          <span id="liveDate" class="muted"></span>
+        </div>
+
+        <div class="clock-card">
+          <div id="liveTime" class="live-time">--:--</div>
+          <div id="liveCounter" class="live-counter off" aria-live="off">
+            <span id="liveCounterLabel">Not on the clock</span>
+            <strong id="liveCounterTime">0h 00m 00s</strong>
+            <small id="liveBreakTime">Break: 0h 00m</small>
+          </div>
+        </div>
+
+        <div class="punch-grid">
+          <button id="punchInBtn" class="btn primary btn-lg" type="button" data-action="punch-in">Punch In</button>
+          <button id="punchOutBtn" class="btn danger btn-lg" type="button" data-action="punch-out" disabled>Punch Out</button>
+          <button id="breakBtn" class="btn warn" type="button" data-action="toggle-break" disabled>Start Break</button>
+          <button id="manualShiftBtn" class="btn ghost" type="button" data-action="new-manual">+ Manual Shift</button>
+        </div>
+        <button id="noGpsBtn" class="link-btn" type="button" data-action="no-gps">Location not working? Continue without GPS</button>
+
+        <div id="awayAlert" class="away-alert" hidden>
+          <strong>You appear to be away from your punch-in location.</strong>
+          <span id="awayDistance"></span>
+          <button class="btn ghost btn-sm" type="button" data-action="open-reason">Add Reason</button>
+        </div>
+
+        <div id="activeShiftBox" class="info-box" hidden>
+          <div class="info-line"><span>Started</span><strong id="activeStart">—</strong></div>
+          <div class="info-line"><span>Break time</span><strong id="activeBreakTime">0h 00m</strong></div>
+          <div class="info-line"><span>Location</span><strong id="activeAddress">—</strong></div>
+          <a id="activeMapLink" class="map-link" href="#" target="_blank" rel="noopener" hidden>Open in Maps ↗</a>
+        </div>
+      </section>
+
+      <!-- Dashboard -->
+      <section class="panel dashboard-panel" aria-labelledby="dashboardTitle">
+        <div class="panel-head">
+          <h2 id="dashboardTitle">Dashboard</h2>
+          <button class="btn primary btn-sm" type="button" data-action="open-report">Generate Report</button>
+        </div>
+
+        <div class="range-bar" data-range-root>
+          <label class="field">
+            <span>Period</span>
+            <select data-range="type">
+              <option value="weekly">This Week</option>
+              <option value="biweekly">Last 2 Weeks</option>
+              <option value="monthly">This Month</option>
+              <option value="all">All Records</option>
+              <option value="custom">Custom Range</option>
+            </select>
+          </label>
+          <label class="field range-weekstart">
+            <span>Week starts</span>
+            <select data-range="weekStart">
+              <option value="0">Sunday</option>
+              <option value="1">Monday</option>
+              <option value="2">Tuesday</option>
+              <option value="3">Wednesday</option>
+              <option value="4">Thursday</option>
+              <option value="5">Friday</option>
+              <option value="6">Saturday</option>
+            </select>
+          </label>
+          <label class="field range-custom">
+            <span>Start date</span>
+            <input type="date" data-range="start" />
+          </label>
+          <label class="field range-custom">
+            <span>End date</span>
+            <input type="date" data-range="end" />
+          </label>
+        </div>
+        <div class="range-pager">
+          <button class="btn ghost btn-sm" type="button" data-action="range-prev" aria-label="Previous period">‹ Prev</button>
+          <span class="range-label" data-range-label>—</span>
+          <button class="btn ghost btn-sm" type="button" data-action="range-next" aria-label="Next period">Next ›</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat"><span>Paid hours</span><strong id="statPaidHours">0h 00m</strong><small id="statShiftCount">0 shifts</small></div>
+          <div class="stat"><span>Today</span><strong id="statToday">0h 00m</strong><small>Includes running shift</small></div>
+          <div class="stat"><span>Estimated wages</span><strong id="statWages">$0.00</strong><small id="statOvertime">No overtime</small></div>
+          <div class="stat stat-accent"><span>Estimated total</span><strong id="statTotal">$0.00</strong><small id="statAdjustments">Tips, bonus &amp; deductions</small></div>
+        </div>
+      </section>
+
+      <!-- History -->
+      <section class="panel history-panel" aria-labelledby="historyTitle">
+        <div class="panel-head">
+          <h2 id="historyTitle">Shift History</h2>
+          <div class="segmented" role="tablist" aria-label="Filter shifts">
+            <button type="button" role="tab" data-history-filter="all" aria-selected="true">All</button>
+            <button type="button" role="tab" data-history-filter="auto" aria-selected="false">Punch</button>
+            <button type="button" role="tab" data-history-filter="manual" aria-selected="false">Manual</button>
+          </div>
+        </div>
+        <p id="historySummary" class="history-summary">—</p>
+        <div id="historyList" class="history-list"></div>
+        <div id="historyEmpty" class="empty" hidden>No shifts in this period. Tap <b>Punch In</b> to start, or add a <b>Manual Shift</b>.</div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="app-footer">
+    <img src="assets/dewantech-logo.png" alt="DewanTech logo" width="36" height="36" />
+    <div>
+      <strong>Developed by Dewan Mahmud</strong>
+      <span>© <span id="footerYear">2026</span> Dewan Mahmud · DewanTech · All rights reserved</span>
+    </div>
+  </footer>
+
+  <input id="restoreInput" type="file" accept="application/json,.json" hidden />
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ============ MODALS ============ -->
+
+  <!-- Report -->
+  <div id="reportModal" class="modal modal-full" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle" hidden>
+    <div class="modal-card report-modal-card">
+      <div class="modal-head report-modal-head">
+        <h2 id="reportModalTitle">Work Report</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close report">×</button>
+      </div>
+      <div class="report-toolbar">
+        <div class="range-bar compact" data-range-root>
+          <label class="field">
+            <span>Period</span>
+            <select data-range="type">
+              <option value="weekly">This Week</option>
+              <option value="biweekly">Last 2 Weeks</option>
+              <option value="monthly">This Month</option>
+              <option value="all">All Records</option>
+              <option value="custom">Custom Range</option>
+            </select>
+          </label>
+          <label class="field range-custom">
+            <span>Start</span>
+            <input type="date" data-range="start" />
+          </label>
+          <label class="field range-custom">
+            <span>End</span>
+            <input type="date" data-range="end" />
+          </label>
+        </div>
+        <div class="report-actions">
+          <button class="btn primary btn-sm" type="button" data-action="print-report">Print / Save PDF</button>
+          <button class="btn ghost btn-sm" type="button" data-action="download-report">Download HTML</button>
+          <button class="btn ghost btn-sm" type="button" data-action="share-report">Share</button>
+          <button class="btn ghost btn-sm desktop-only" type="button" data-action="reset-columns">Reset Columns</button>
+        </div>
+      </div>
+      <div id="reportPreview" class="report-preview"></div>
+    </div>
+  </div>
+
+  <!-- Report setup -->
+  <div id="reportSetupModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="reportSetupTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div><p class="kicker">Report Setup</p><h2 id="reportSetupTitle">Report Identity &amp; Location</h2></div>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-body form-grid">
+        <label class="field"><span>Employee name</span><input id="employeeName" type="text" autocomplete="name" placeholder="Your name" /></label>
+        <label class="field"><span>Store / company name</span><input id="storeName" type="text" autocomplete="organization" placeholder="e.g. Main Street Store" /></label>
+        <label class="field full"><span>Store address</span><textarea id="storeAddress" rows="2" placeholder="Address shown on the report header"></textarea></label>
+        <div class="field full">
+          <span>Find an address</span>
+          <div class="inline-input">
+            <input id="addressSearchInput" type="search" placeholder="Type an address, then Search" enterkeyhint="search" />
+            <button class="btn ghost" type="button" data-action="address-search">Search</button>
+          </div>
+          <div id="addressResults" class="address-results" hidden></div>
+          <button class="btn ghost btn-sm" type="button" data-action="store-from-gps">Use my current GPS address</button>
+          <small id="storeAddressStatus" class="hint">Address search by OpenStreetMap Nominatim.</small>
+        </div>
+        <div class="field full">
+          <span>Report logo</span>
+          <div class="logo-row">
+            <img id="reportLogoPreview" src="assets/app-logo.png" alt="Report logo preview" />
+            <div class="logo-options">
+              <label class="radio"><input type="radio" name="logoMode" value="app" /> App logo</label>
+              <label class="radio"><input type="radio" name="logoMode" value="badge" /> Store name badge</label>
+              <label class="radio"><input type="radio" name="logoMode" value="custom" /> My own image</label>
+              <label class="btn ghost btn-sm file-btn">Upload image<input id="logoUploadInput" type="file" accept="image/*" /></label>
+            </div>
+          </div>
+          <small class="hint">The developer credit always stays in the report footer.</small>
+        </div>
+        <fieldset class="full sub-group">
+          <legend>Away-from-work alerts</legend>
+          <label class="check"><input id="enableAwayWatch" type="checkbox" /> Alert me when I move away from my punch-in location (while the app is open)</label>
+          <label class="field"><span>Work radius (meters)</span><input id="workRadiusMeters" type="number" min="50" max="5000" step="10" inputmode="numeric" /></label>
+        </fieldset>
+      </div>
+      <div class="modal-foot">
+        <button class="btn primary" type="button" data-action="save-report-setup">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pay setup -->
+  <div id="paySetupModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="paySetupTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div><p class="kicker">Pay Setup</p><h2 id="paySetupTitle">Rates, Breaks &amp; Adjustments</h2></div>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-body form-grid">
+        <label class="field"><span>Hourly rate ($)</span><input id="hourlyRate" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" /></label>
+        <label class="check self-end"><input id="showRateOnReport" type="checkbox" /> Show hourly rate on report</label>
+        <label class="field"><span>Overtime after (hours per week)</span><input id="overtimeThreshold" type="number" min="0" step="0.25" inputmode="decimal" placeholder="40" /><small class="hint">0 = no overtime</small></label>
+        <label class="field"><span>Overtime multiplier</span><input id="overtimeMultiplier" type="number" min="1" step="0.1" inputmode="decimal" placeholder="1.5" /></label>
+        <fieldset class="full sub-group">
+          <legend>Breaks (Punch shifts)</legend>
+          <label class="field"><span>Paid break allowance (min per shift)</span><input id="paidBreakMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="0" /><small class="hint">Recorded break time up to this many minutes stays paid.</small></label>
+          <label class="field"><span>Automatic unpaid break (min per shift)</span><input id="unpaidBreakMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="0" /><small class="hint">Deducted only when no break was recorded with the Break button.</small></label>
+        </fieldset>
+        <fieldset class="full sub-group">
+          <legend>Period adjustments (added once to each report total)</legend>
+          <label class="field"><span>Tips ($)</span><input id="tipsAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" /></label>
+          <label class="field"><span>Extra pay / bonus ($)</span><input id="extraPayAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" /></label>
+          <label class="field"><span>Deductions ($)</span><input id="deductionAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" /></label>
+        </fieldset>
+        <label class="check full"><input id="showPayBreakdownOnReport" type="checkbox" /> Show pay breakdown on report</label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn primary" type="button" data-action="save-pay-setup">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit punch shift -->
+  <div id="editShiftModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="editShiftTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="editShiftTitle">Edit Punch Shift</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-body form-grid">
+        <p class="full muted">GPS locations stay locked. Every edit is kept in the shift's edit history and shown on reports.</p>
+        <label class="field"><span>Punch in</span><input id="editTimeIn" type="datetime-local" /></label>
+        <label class="field"><span>Punch out</span><input id="editTimeOut" type="datetime-local" /><small class="hint">Leave empty only for the shift that is still running.</small></label>
+        <label class="field full"><span>Reason for edit</span><textarea id="editNote" rows="2" placeholder="Required — e.g. forgot to punch out"></textarea></label>
+        <label class="check full"><input id="editShiftExclude" type="checkbox" /> Exclude this shift from totals (stays visible, marked Excluded)</label>
+      </div>
+      <div class="modal-foot split">
+        <button class="btn ghost danger-text" type="button" data-action="delete-shift">Delete</button>
+        <div class="foot-right">
+          <button class="btn ghost" type="button" data-close>Cancel</button>
+          <button class="btn primary" type="button" data-action="save-shift-edit">Save Edit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual shift (new + edit) -->
+  <div id="manualModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="manualTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="manualTitle">New Manual Shift</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-body form-grid">
+        <label class="field full"><span>Employee</span><input id="manualEmployee" type="text" autocomplete="name" placeholder="Employee name" /></label>
+        <label class="field"><span>Start</span><input id="manualStart" type="datetime-local" /></label>
+        <label class="field"><span>End</span><input id="manualEnd" type="datetime-local" /></label>
+        <label class="field"><span>Unpaid break (minutes)</span><input id="manualBreak" type="number" min="0" step="1" inputmode="numeric" placeholder="0" /></label>
+        <div class="field">
+          <span>Duration</span>
+          <output id="manualDuration" class="output-box">—</output>
+        </div>
+        <div class="location-box full">
+          <div>
+            <strong>Entry location</strong>
+            <span id="manualLocationStatus">Not captured</span>
+          </div>
+          <button class="btn ghost btn-sm" type="button" data-action="manual-capture-location">Capture GPS</button>
+        </div>
+        <label class="field full"><span>Notes</span><textarea id="manualNotes" rows="2" placeholder="Optional"></textarea></label>
+        <label class="field full" id="manualReasonField" hidden><span>Reason for edit</span><textarea id="manualReason" rows="2" placeholder="Required for transparency"></textarea></label>
+        <label class="check full"><input id="manualExclude" type="checkbox" /> Exclude from totals (stays visible, marked Excluded)</label>
+      </div>
+      <div class="modal-foot split">
+        <button id="manualDeleteBtn" class="btn ghost danger-text" type="button" data-action="delete-manual" hidden>Delete</button>
+        <div class="foot-right">
+          <button class="btn ghost" type="button" data-close>Cancel</button>
+          <button class="btn primary" type="button" data-action="save-manual">Save Shift</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GPS failure -->
+  <div id="gpsFailModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="gpsFailTitle" hidden>
+    <div class="modal-card message-card">
+      <div class="message-icon warning" aria-hidden="true">!</div>
+      <h2 id="gpsFailTitle">Location Unavailable</h2>
+      <p id="gpsFailText" class="muted">The app could not read your location.</p>
+      <p class="muted">You can continue without GPS. The record will be marked <b>GPS issue</b> on the report.</p>
+      <label class="field"><span>Optional note</span><textarea id="gpsFailNote" rows="2" placeholder="e.g. weak signal inside the building"></textarea></label>
+      <div class="modal-foot">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button id="gpsFailRetryBtn" class="btn ghost" type="button" data-action="gps-retry">Try Again</button>
+        <button id="gpsFailContinueBtn" class="btn primary" type="button" data-action="gps-continue">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Away reason -->
+  <div id="reasonModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="reasonTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="reasonTitle">Away From Work Location</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">Choose a reason. It is saved with the shift and its GPS check.</p>
+        <div class="reason-grid">
+          <button type="button" data-reason="Restroom break">Restroom break</button>
+          <button type="button" data-reason="Lunch break">Lunch break</button>
+          <button type="button" data-reason="Work errand">Work errand</button>
+          <button type="button" data-reason="Store task outside">Store task outside</button>
+          <button type="button" data-reason="Emergency">Emergency</button>
+          <button type="button" data-reason="Other valid reason">Other</button>
+        </div>
+        <label class="field"><span>Optional note</span><textarea id="reasonNote" rows="2" placeholder="Short detail"></textarea></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="button" data-action="save-reason">Save Reason</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Work status checks -->
+  <div id="statusModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="statusTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="statusTitle">Work Status Checks</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-body"><ul id="statusList" class="status-list"></ul></div>
+      <div class="modal-foot"><button class="btn primary" type="button" data-close>OK</button></div>
+    </div>
+  </div>
+
+  <!-- Terms / backup notice -->
+  <div id="termsModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="termsTitle" hidden>
+    <div class="modal-card message-card">
+      <div class="message-icon warning" aria-hidden="true">!</div>
+      <h2 id="termsTitle">Backup &amp; Accuracy Notice</h2>
+      <p><strong>GPS Work Log Lite stores your records only on this device.</strong> Nothing is uploaded to a server.</p>
+      <ul class="notice-list">
+        <li><strong>Backup:</strong> if this device is lost or reset, or browser data is cleared, your records are lost. Use <em>Menu → Backup</em> regularly.</li>
+        <li><strong>Location:</strong> GPS and address results may not always be accurate. Review your records.</li>
+        <li><strong>Estimates:</strong> pay figures are estimates, not payroll. The app is provided AS-IS; verify reports before sharing them.</li>
+      </ul>
+      <div class="modal-foot"><button class="btn primary" type="button" data-action="accept-terms">I Understand</button></div>
+    </div>
+  </div>
+
+  <!-- Message -->
+  <div id="messageModal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="messageTitle" aria-describedby="messageText" hidden>
+    <div class="modal-card message-card">
+      <div id="messageIcon" class="message-icon" aria-hidden="true">!</div>
+      <h2 id="messageTitle">Notice</h2>
+      <p id="messageText" class="pre-line"></p>
+      <div class="modal-foot"><button class="btn primary" type="button" data-close>OK</button></div>
+    </div>
+  </div>
+
+  <!-- Confirm -->
+  <div id="confirmModal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText" hidden>
+    <div class="modal-card message-card">
+      <div class="message-icon warning" aria-hidden="true">?</div>
+      <h2 id="confirmTitle">Please Confirm</h2>
+      <p id="confirmText"></p>
+      <div class="modal-foot">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button id="confirmOkBtn" class="btn danger" type="button" data-action="confirm-ok">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
