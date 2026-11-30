@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.1.1';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -246,6 +246,15 @@
 
   /* ---------- Locations ---------- */
   const IS_APPLE = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+
+  /* ---------- Native iOS app bridge ----------
+     The iOS app (ios/ folder) injects window.__WORKLOG_IOS__ and a "worklog" message handler.
+     Inside it, printing, file saving, sharing and notifications go through native iOS APIs,
+     because WKWebView does not support window.print(), download links or web notifications. */
+  const IOS_APP = !!(window.__WORKLOG_IOS__ && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.worklog);
+  function nativePost(message) {
+    try { window.webkit.messageHandlers.worklog.postMessage(message); return true; } catch { return false; }
+  }
   function hasCoords(loc) { return !!loc && Number.isFinite(Number(loc.latitude)) && Number.isFinite(Number(loc.longitude)); }
   function coordText(loc) { return hasCoords(loc) ? `${Number(loc.latitude).toFixed(5)}, ${Number(loc.longitude).toFixed(5)}` : ''; }
   function locText(loc) {
@@ -773,6 +782,7 @@
 
   /* ---------- Notifications ---------- */
   async function enableNotifications() {
+    if (IOS_APP) { nativePost({ action: 'requestNotifications' }); return; } // answer arrives in onNotificationPermission
     if (!('Notification' in window)) {
       const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       showMessage(ios
@@ -796,6 +806,7 @@
     }
   }
   async function sendNotification(title, body) {
+    if (IOS_APP) { nativePost({ action: 'notify', title: String(title), body: String(body) }); return; }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const options = { body, icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: 'worklog-alert' };
     try {
@@ -1567,12 +1578,26 @@
   }
   function printReport() {
     preparePrint();
+    if (IOS_APP) { nativePrintActive = true; nativePost({ action: 'print', jobName: 'GPS Work Log Report' }); return; } // native calls afterPrint()
     setTimeout(() => {
       try { window.print(); } catch { finishPrint(); showMessage('Printing is not available in this browser. Use Download HTML instead.', 'Print'); }
     }, 60);
   }
+  // While the native iOS print sheet is open, WebKit may fire its own afterprint early; keep the print layout until iOS reports it closed.
+  let nativePrintActive = false;
+  window.__worklogNative = {
+    afterPrint: () => { nativePrintActive = false; finishPrint(); },
+    onNotificationPermission: granted => {
+      if (granted) {
+        toast('Notifications are on');
+        sendNotification('Notifications are on', 'You will be alerted if you move away from your work location during a shift.');
+      } else {
+        showMessage('Notifications are off. To turn them on, open the iPhone Settings app → Work Log → Notifications.', 'Notifications', 'warning');
+      }
+    }
+  };
   window.addEventListener('beforeprint', preparePrint);
-  window.addEventListener('afterprint', finishPrint);
+  window.addEventListener('afterprint', () => { if (!nativePrintActive) finishPrint(); });
   async function toDataUrl(url) {
     if (url.startsWith('data:')) return url;
     try {
@@ -1608,6 +1633,7 @@
     const text = summaryText();
     try {
       const r = await standaloneReportHtml();
+      if (IOS_APP) { nativePost({ action: 'share', text, name: r.fileName, mime: 'text/html', content: r.html }); return; }
       const file = typeof File === 'function' ? new File([r.html], r.fileName, { type: 'text/html' }) : null;
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ title: r.title, text, files: [file] });
@@ -1624,6 +1650,7 @@
      Files: CSV, backup, restore, summary
      ========================================================= */
   async function saveFile(name, content, type) {
+    if (IOS_APP) { nativePost({ action: 'save', name, mime: type, content: String(content) }); return; } // iOS share sheet → Save to Files
     const blob = new Blob([content], { type });
     const standaloneIOS = (window.navigator.standalone === true) && /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
     if (standaloneIOS && typeof File === 'function' && navigator.canShare) {
@@ -1804,6 +1831,7 @@
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
   function updateInstallButton() {
+    if (IOS_APP) { $('installBtn').hidden = true; return; }
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     $('installBtn').hidden = isStandalone() || !(deferredInstall || ios);
   }
