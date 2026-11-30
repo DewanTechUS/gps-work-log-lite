@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.1.0';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -31,7 +31,7 @@
   const DAY_MS = 86400000;
   const HOUR_MS = 3600000;
   const APP_LOGO = 'assets/app-logo.png';
-  const DEV_LOGO = 'assets/dewantech-logo.png';
+  const FOOTER_LOGO = APP_LOGO; // report footer always shows the app logo
   const DEVELOPER = 'Dewan Mahmud';
 
   const $ = (id) => document.getElementById(id);
@@ -221,6 +221,8 @@
   /* ---------- Formatting ---------- */
   const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   function money(n) { return moneyFmt.format(Number.isFinite(n) ? n : 0); }
+  /** Rounds to whole cents (half away from zero), avoiding binary floating-point drift. */
+  function cents(n) { return Number.isFinite(n) ? Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-7) / 100 : 0; }
   function fmtDur(ms) {
     const m = Math.floor(Math.max(0, ms) / 60000);
     return `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
@@ -413,16 +415,20 @@
       const reg = thr > 0 ? Math.max(0, Math.min(after, thr) - Math.min(before, thr)) : h;
       e.regularHours = reg;
       e.overtimeHours = Math.max(0, h - reg);
-      e.pay = reg * rate + e.overtimeHours * rate * mult;
+      // Each shift's pay is rounded to the cent (like a pay stub line), and every total is the
+      // sum of those rounded amounts, so the dashboard, history, report and CSV always agree.
+      const regPay = cents(reg * rate);
+      const otPay = cents(e.overtimeHours * rate * mult);
+      e.pay = cents(regPay + otPay);
       t.paidMs += e.paidMs; t.grossMs += e.grossMs; t.paidBreakMs += e.paidBreakMs; t.unpaidBreakMs += e.unpaidBreakMs;
       t.regularHours += reg; t.overtimeHours += e.overtimeHours;
-      t.regularPay += reg * rate; t.overtimePay += e.overtimeHours * rate * mult;
+      t.regularPay = cents(t.regularPay + regPay); t.overtimePay = cents(t.overtimePay + otPay);
     });
     entries.forEach(e => {
       if (e.pay == null) { e.pay = 0; e.regularHours = 0; e.overtimeHours = 0; }
-      e.potentialPay = (e.paidMs / HOUR_MS) * rate;
+      e.potentialPay = cents((e.paidMs / HOUR_MS) * rate);
     });
-    const wages = t.regularPay + t.overtimePay;
+    const wages = cents(t.regularPay + t.overtimePay);
     const hasWork = counted.length > 0;
     const tips = hasWork ? pay.tipsAmount : 0;
     const bonus = hasWork ? pay.extraPayAmount : 0;
@@ -430,7 +436,7 @@
     entries.sort((a, b) => b.start - a.start);
     return {
       period, entries, counted, ...t, wages, tips, bonus, deductions,
-      total: Math.max(0, wages + tips + bonus - deductions),
+      total: Math.max(0, cents(wages + tips + bonus - deductions)),
       autoCount: counted.filter(e => e.kind === 'auto').length,
       manualCount: counted.filter(e => e.kind === 'manual').length,
       excludedCount: entries.filter(e => e.excluded && !e.active).length,
@@ -816,6 +822,12 @@
     $('liveDate').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   }
 
+  /** Buttons keep their icon; only the text label changes. */
+  function setLabel(btn, text) {
+    const label = btn.querySelector('.label');
+    if (label) label.textContent = text; else btn.textContent = text;
+  }
+
   function renderStatus() {
     const active = getActive();
     const onBreak = !!openBreak(active);
@@ -827,9 +839,11 @@
     inBtn.disabled = !!active || !!busyAction;
     outBtn.disabled = !active || !!busyAction;
     brBtn.disabled = !active || !!busyAction;
-    inBtn.textContent = busyAction === 'in' ? 'Getting location…' : (active ? 'Punched In' : 'Punch In');
-    outBtn.textContent = busyAction === 'out' ? 'Getting location…' : 'Punch Out';
-    brBtn.textContent = onBreak ? 'End Break' : 'Start Break';
+    setLabel(inBtn, busyAction === 'in' ? 'Locating…' : (active ? 'Punched In' : 'Punch In'));
+    setLabel(outBtn, busyAction === 'out' ? 'Locating…' : 'Punch Out');
+    setLabel(brBtn, onBreak ? 'End Break' : 'Start Break');
+    inBtn.classList.toggle('is-busy', busyAction === 'in');
+    outBtn.classList.toggle('is-busy', busyAction === 'out');
     brBtn.classList.toggle('on-break', onBreak);
     $('noGpsBtn').textContent = active ? 'Location not working? Punch out without GPS' : 'Location not working? Punch in without GPS';
     $('noGpsBtn').disabled = !!busyAction;
@@ -966,7 +980,7 @@
         const reason = e.kind === 'auto' ? last.note : last.reason;
         rows.push(['Last edit', `${escapeHtml(reason || 'Edited')} · ${fmtDateTime(last.editedAt)}`]);
       }
-      return `<details class="shift-card${e.excluded ? ' is-excluded' : ''}${e.active ? ' is-active' : ''}" data-key="${escapeHtml(key)}"${openCards.has(key) ? ' open' : ''}>
+      return `<details class="shift-card kind-${e.kind}${e.excluded ? ' is-excluded' : ''}${e.active ? ' is-active' : ''}" data-key="${escapeHtml(key)}"${openCards.has(key) ? ' open' : ''}>
         <summary>
           <span class="shift-title">${escapeHtml(fmtDay(e.start))} ${pillsFor(e)}</span>
           <span class="shift-amount"><strong>${amount}</strong>${dur}</span>
@@ -1354,7 +1368,7 @@
     return `<span class="r-loc"><b>${label}</b>${escapeHtml(locText(loc))}${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">Map</a>` : ''}</span>`;
   }
 
-  function buildReportHtml(sum, logoUrl, devLogoUrl) {
+  function buildReportHtml(sum, logoUrl, footerLogoUrl) {
     const p = sum.period;
     const rows = sum.entries.filter(e => !e.active).slice().sort((a, b) => a.start - b.start);
     const rowsHtml = rows.map((e, i) => {
@@ -1474,7 +1488,7 @@
       </div>
 
       <footer class="r-foot">
-        <img src="${escapeHtml(devLogoUrl)}" alt="">
+        <img src="${escapeHtml(footerLogoUrl)}" alt="">
         <span>Generated with GPS Work Log Lite · Developed by ${DEVELOPER}</span>
       </footer>
       <p class="r-disclaimer">Pay amounts are estimates based on the settings entered in the app and are not an official payroll record.</p>
@@ -1489,7 +1503,7 @@
   function renderReport() {
     const preview = $('reportPreview');
     const scroll = preview.scrollTop;
-    preview.innerHTML = buildReportHtml(summarize(getPeriod()), logoSrc(), DEV_LOGO);
+    preview.innerHTML = buildReportHtml(summarize(getPeriod()), logoSrc(), FOOTER_LOGO);
     preview.scrollTop = scroll;
     attachColumnResizers();
   }
@@ -1570,9 +1584,9 @@
   }
   async function standaloneReportHtml() {
     const sum = summarize(getPeriod());
-    const [logoData, devData] = await Promise.all([toDataUrl(logoSrc()), toDataUrl(DEV_LOGO)]);
+    const [logoData, footerData] = await Promise.all([toDataUrl(logoSrc()), toDataUrl(FOOTER_LOGO)]);
     const holder = document.createElement('div');
-    holder.innerHTML = buildReportHtml(sum, logoData, devData);
+    holder.innerHTML = buildReportHtml(sum, logoData, footerData);
     columnsToPercent(holder);
     let css = '';
     try { const res = await fetch('report.css'); if (res.ok) css = await res.text(); } catch { /* offline file:// */ }
@@ -1982,6 +1996,15 @@
   setInterval(() => { renderClock(); renderLive(); }, 1000);
   let lastDay = new Date().toDateString();
   setInterval(() => { const d = new Date().toDateString(); if (d !== lastDay) { lastDay = d; renderAll(); } }, 30000);
+
+  // App shortcuts (manifest "shortcuts"): ?open=report | manual | pay
+  const shortcut = new URLSearchParams(location.search).get('open');
+  if (shortcut) {
+    try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+    if (shortcut === 'report') openReport();
+    else if (shortcut === 'manual') openManual(null);
+    else if (shortcut === 'pay') openPaySetup();
+  }
 
   if (readStr(KEYS.noticeSeen, '') !== 'true') openModal('termsModal');
   else if (getActive()) toast('Shift timer resumed from your punch-in time');

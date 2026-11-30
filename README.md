@@ -19,6 +19,11 @@ Developed by **Dewan Mahmud**.
 - Installable app with offline support
 - Private by design: all data stays on your device, with no accounts and no server
 
+## Privacy & support
+
+- [Privacy Policy](https://dewantechus.github.io/gps-work-log-lite/privacy.html)
+- [Help & Support](https://dewantechus.github.io/gps-work-log-lite/support.html), or [open an issue](https://github.com/DewanTechUS/gps-work-log-lite/issues/new)
+
 ## Install
 
 - **iPhone / iPad:** open the link in Safari, tap Share, then **Add to Home Screen**.

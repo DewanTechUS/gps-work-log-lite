@@ -1,7 +1,7 @@
 /* GPS Work Log Lite — service worker (offline support)
    Developed by Dewan Mahmud
    Bump CACHE_VERSION whenever any file in APP_SHELL changes. */
-const CACHE_VERSION = 'v2.0.0';
+const CACHE_VERSION = 'v2.1.0';
 const CACHE_NAME = `gps-work-log-lite-${CACHE_VERSION}`;
 const APP_SHELL = [
   './',
@@ -10,8 +10,9 @@ const APP_SHELL = [
   './report.css',
   './script.js',
   './manifest.webmanifest',
+  './privacy.html',
+  './support.html',
   './assets/app-logo.png',
-  './assets/dewantech-logo.png',
   './assets/favicon-64.png',
   './assets/apple-touch-icon.png',
   './assets/icon-192.png',
@@ -43,14 +44,18 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   // Pages: network first so updates arrive quickly, cached copy when offline.
+  // Each page is cached under its own URL (query strings such as ?open=report are ignored).
   if (req.mode === 'navigate') {
+    const pageKey = url.origin + url.pathname;
     event.respondWith(
       fetch(req)
         .then(res => {
-          if (res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then(c => c.put('./index.html', copy)); }
+          if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE_NAME).then(c => c.put(pageKey, copy)); }
           return res;
         })
-        .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
+        .catch(() => caches.match(pageKey, { ignoreSearch: true })
+          .then(r => r || caches.match('./index.html'))
+          .then(r => r || caches.match('./')))
     );
     return;
   }

@@ -18,8 +18,8 @@
   <meta property="og:description" content="GPS shift tracker with breaks, manual shifts, estimated pay and printable reports. Built by Dewan Mahmud." />
   <meta property="og:url" content="https://dewantechus.github.io/gps-work-log-lite/" />
   <meta property="og:image" content="https://dewantechus.github.io/gps-work-log-lite/assets/og-image.png" />
-  <meta property="og:image:width" content="1180" />
-  <meta property="og:image:height" content="820" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="675" />
   <meta property="og:image:alt" content="GPS Work Log Lite dashboard showing current shift, pay estimates and shift history" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="canonical" href="https://dewantechus.github.io/gps-work-log-lite/" />
@@ -32,9 +32,42 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
+  <!-- Icon set (inline SVG sprite, stroke style) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+      <symbol id="i-in" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></symbol>
+      <symbol id="i-out" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></symbol>
+      <symbol id="i-break" viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3.5v2.5M12 3.5v2.5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-report" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+      <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+      <symbol id="i-dollar" viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5c-.8-1.3-2.4-2-4.5-2-2.6 0-4.3 1.3-4.3 3.1 0 4.3 9 2.3 9 6.6 0 1.9-1.9 3.3-4.7 3.3-2.3 0-4-.8-4.8-2.3"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+      <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11.5l3 3 3-3"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16v2.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V16"/></symbol>
+      <symbol id="i-restore" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 16v2.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V16"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.5"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l1 12.5A1.5 1.5 0 0 0 9 21h6a1.5 1.5 0 0 0 1.5-1.5l1-12.5M9.5 7V4.5h5V7"/></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+      <symbol id="i-today" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6"/></symbol>
+      <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11v3.5"/><rect x="4" y="8" width="16" height="11.5" rx="2.5"/><circle cx="16" cy="13.75" r="1.25"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8.2 7 9.5 4-1.3 7-5.1 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17v.5"/></symbol>
+      <symbol id="i-empty" viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 13.5h7M8.5 16.5h4"/></symbol>
+    </defs>
+  </svg>
+
   <header class="topbar">
     <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+      <svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg>
     </button>
     <div class="brand">
       <img src="assets/app-logo.png" alt="" class="brand-logo" width="40" height="40" />
@@ -54,24 +87,29 @@
       </div>
       <div class="nav-group">
         <span class="nav-label">Reports</span>
-        <button type="button" class="nav-item" data-action="open-report">Generate Report</button>
-        <button type="button" class="nav-item" data-action="export-csv">Export CSV</button>
-        <button type="button" class="nav-item" data-action="copy-summary">Copy Summary</button>
+        <button type="button" class="nav-item" data-action="open-report"><svg class="ic" aria-hidden="true"><use href="#i-report"/></svg>Generate Report</button>
+        <button type="button" class="nav-item" data-action="export-csv"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg>Export CSV</button>
+        <button type="button" class="nav-item" data-action="copy-summary"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Summary</button>
       </div>
       <div class="nav-group">
         <span class="nav-label">Setup</span>
-        <button type="button" class="nav-item" data-action="open-report-setup">Report Setup</button>
-        <button type="button" class="nav-item" data-action="open-pay-setup">Pay Setup</button>
-        <button type="button" class="nav-item" data-action="enable-notifications">Notifications</button>
-        <button type="button" id="installBtn" class="nav-item" data-action="install" hidden>Install App</button>
+        <button type="button" class="nav-item" data-action="open-report-setup"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Report Setup</button>
+        <button type="button" class="nav-item" data-action="open-pay-setup"><svg class="ic" aria-hidden="true"><use href="#i-dollar"/></svg>Pay Setup</button>
+        <button type="button" class="nav-item" data-action="enable-notifications"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Notifications</button>
+        <button type="button" id="installBtn" class="nav-item" data-action="install" hidden><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg>Install App</button>
       </div>
       <div class="nav-group">
         <span class="nav-label">Data</span>
-        <button type="button" class="nav-item" data-action="backup">Backup (download)</button>
-        <button type="button" class="nav-item" data-action="restore">Restore from backup</button>
-        <button type="button" class="nav-item" data-action="open-status">Work Status Checks</button>
-        <button type="button" class="nav-item" data-action="open-terms">Backup &amp; Accuracy Notice</button>
-        <button type="button" class="nav-item danger-text" data-action="clear-all">Clear all data</button>
+        <button type="button" class="nav-item" data-action="backup"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Backup (download)</button>
+        <button type="button" class="nav-item" data-action="restore"><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg>Restore from backup</button>
+        <button type="button" class="nav-item" data-action="open-status"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Work Status Checks</button>
+        <button type="button" class="nav-item" data-action="open-terms"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Backup &amp; Accuracy Notice</button>
+        <button type="button" class="nav-item danger-text" data-action="clear-all"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear all data</button>
+      </div>
+      <div class="nav-group">
+        <span class="nav-label">About</span>
+        <a class="nav-item" href="privacy.html"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Privacy Policy</a>
+        <a class="nav-item" href="support.html"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>Help &amp; Support</a>
       </div>
     </nav>
     <div id="sidebarScrim" class="sidebar-scrim" data-action="close-menu" hidden></div>
@@ -79,25 +117,27 @@
     <main id="main" class="content" tabindex="-1">
       <!-- Current shift -->
       <section class="panel clock-panel" aria-labelledby="currentShiftTitle">
-        <div class="panel-head">
-          <h2 id="currentShiftTitle">Current Shift</h2>
-          <span id="liveDate" class="muted"></span>
-        </div>
-
         <div class="clock-card">
+          <div class="clock-top">
+            <h2 id="currentShiftTitle">Current Shift</h2>
+            <span id="liveDate"></span>
+          </div>
           <div id="liveTime" class="live-time">--:--</div>
           <div id="liveCounter" class="live-counter off" aria-live="off">
-            <span id="liveCounterLabel">Not on the clock</span>
-            <strong id="liveCounterTime">0h 00m 00s</strong>
+            <span class="live-dot" aria-hidden="true"></span>
+            <div class="live-main">
+              <span id="liveCounterLabel">Not on the clock</span>
+              <strong id="liveCounterTime">0h 00m 00s</strong>
+            </div>
             <small id="liveBreakTime">Break: 0h 00m</small>
           </div>
         </div>
 
         <div class="punch-grid">
-          <button id="punchInBtn" class="btn primary btn-lg" type="button" data-action="punch-in">Punch In</button>
-          <button id="punchOutBtn" class="btn danger btn-lg" type="button" data-action="punch-out" disabled>Punch Out</button>
-          <button id="breakBtn" class="btn warn" type="button" data-action="toggle-break" disabled>Start Break</button>
-          <button id="manualShiftBtn" class="btn ghost" type="button" data-action="new-manual">+ Manual Shift</button>
+          <button id="punchInBtn" class="btn primary btn-lg" type="button" data-action="punch-in"><svg class="ic" aria-hidden="true"><use href="#i-in"/></svg><span class="label">Punch In</span></button>
+          <button id="punchOutBtn" class="btn danger btn-lg" type="button" data-action="punch-out" disabled><svg class="ic" aria-hidden="true"><use href="#i-out"/></svg><span class="label">Punch Out</span></button>
+          <button id="breakBtn" class="btn warn" type="button" data-action="toggle-break" disabled><svg class="ic" aria-hidden="true"><use href="#i-break"/></svg><span class="label">Start Break</span></button>
+          <button id="manualShiftBtn" class="btn ghost" type="button" data-action="new-manual"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span class="label">Manual Shift</span></button>
         </div>
         <button id="noGpsBtn" class="link-btn" type="button" data-action="no-gps">Location not working? Continue without GPS</button>
 
@@ -108,9 +148,9 @@
         </div>
 
         <div id="activeShiftBox" class="info-box" hidden>
-          <div class="info-line"><span>Started</span><strong id="activeStart">—</strong></div>
-          <div class="info-line"><span>Break time</span><strong id="activeBreakTime">0h 00m</strong></div>
-          <div class="info-line"><span>Location</span><strong id="activeAddress">—</strong></div>
+          <div class="info-line"><span><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Started</span><strong id="activeStart">—</strong></div>
+          <div class="info-line"><span><svg class="ic" aria-hidden="true"><use href="#i-break"/></svg>Break time</span><strong id="activeBreakTime">0h 00m</strong></div>
+          <div class="info-line"><span><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Location</span><strong id="activeAddress">—</strong></div>
           <a id="activeMapLink" class="map-link" href="#" target="_blank" rel="noopener" hidden>Open in Maps ↗</a>
         </div>
       </section>
@@ -119,7 +159,7 @@
       <section class="panel dashboard-panel" aria-labelledby="dashboardTitle">
         <div class="panel-head">
           <h2 id="dashboardTitle">Dashboard</h2>
-          <button class="btn primary btn-sm" type="button" data-action="open-report">Generate Report</button>
+          <button class="btn primary btn-sm" type="button" data-action="open-report"><svg class="ic" aria-hidden="true"><use href="#i-report"/></svg>Generate Report</button>
         </div>
 
         <div class="range-bar" data-range-root>
@@ -155,16 +195,16 @@
           </label>
         </div>
         <div class="range-pager">
-          <button class="btn ghost btn-sm" type="button" data-action="range-prev" aria-label="Previous period">‹ Prev</button>
+          <button class="icon-btn" type="button" data-action="range-prev" aria-label="Previous period"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
           <span class="range-label" data-range-label>—</span>
-          <button class="btn ghost btn-sm" type="button" data-action="range-next" aria-label="Next period">Next ›</button>
+          <button class="icon-btn" type="button" data-action="range-next" aria-label="Next period"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
         </div>
 
         <div class="stats-grid">
-          <div class="stat"><span>Paid hours</span><strong id="statPaidHours">0h 00m</strong><small id="statShiftCount">0 shifts</small></div>
-          <div class="stat"><span>Today</span><strong id="statToday">0h 00m</strong><small>Includes running shift</small></div>
-          <div class="stat"><span>Estimated wages</span><strong id="statWages">$0.00</strong><small id="statOvertime">No overtime</small></div>
-          <div class="stat stat-accent"><span>Estimated total</span><strong id="statTotal">$0.00</strong><small id="statAdjustments">Tips, bonus &amp; deductions</small></div>
+          <div class="stat stat-blue"><svg class="ic stat-ic" aria-hidden="true"><use href="#i-clock"/></svg><span>Paid hours</span><strong id="statPaidHours">0h 00m</strong><small id="statShiftCount">0 shifts</small></div>
+          <div class="stat stat-violet"><svg class="ic stat-ic" aria-hidden="true"><use href="#i-today"/></svg><span>Today</span><strong id="statToday">0h 00m</strong><small>Includes running shift</small></div>
+          <div class="stat stat-amber"><svg class="ic stat-ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>Estimated wages</span><strong id="statWages">$0.00</strong><small id="statOvertime">No overtime</small></div>
+          <div class="stat stat-accent"><svg class="ic stat-ic" aria-hidden="true"><use href="#i-star"/></svg><span>Estimated total</span><strong id="statTotal">$0.00</strong><small id="statAdjustments">Tips, bonus &amp; deductions</small></div>
         </div>
       </section>
 
@@ -180,16 +220,21 @@
         </div>
         <p id="historySummary" class="history-summary">—</p>
         <div id="historyList" class="history-list"></div>
-        <div id="historyEmpty" class="empty" hidden>No shifts in this period. Tap <b>Punch In</b> to start, or add a <b>Manual Shift</b>.</div>
+        <div id="historyEmpty" class="empty" hidden>
+          <svg class="ic empty-ic" aria-hidden="true"><use href="#i-empty"/></svg>
+          <strong>No shifts in this period</strong>
+          <span>Tap <b>Punch In</b> to start, or add a <b>Manual Shift</b>.</span>
+        </div>
       </section>
     </main>
   </div>
 
   <footer class="app-footer">
-    <img src="assets/dewantech-logo.png" alt="DewanTech logo" width="36" height="36" />
+    <img src="assets/app-logo.png" alt="" width="40" height="40" />
     <div>
-      <strong>Developed by Dewan Mahmud</strong>
-      <span>© <span id="footerYear">2026</span> Dewan Mahmud · DewanTech · All rights reserved</span>
+      <strong>GPS Work Log Lite · Developed by Dewan Mahmud</strong>
+      <span>© <span id="footerYear">2026</span> Dewan Mahmud · All rights reserved</span>
+      <span class="footer-links"><a href="privacy.html">Privacy Policy</a> · <a href="support.html">Help &amp; Support</a></span>
     </div>
   </footer>
 
