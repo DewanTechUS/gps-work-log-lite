@@ -67,7 +67,7 @@
 .r-loc b { color: var(--r-muted); font-size: 10.5px; margin-right: 3px; }
 .r-loc a { color: #1565d8; text-decoration: none; font-weight: 700; margin-left: 3px; white-space: nowrap; }
 
-.r-pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
+.r-pill { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
 .r-pill.auto { background: #e8f0fd; color: #0d4ea8; }
 .r-pill.manual { background: #f1eafd; color: #5b21b6; }
 .r-pill.excluded { background: #e9edf2; color: #475467; }
