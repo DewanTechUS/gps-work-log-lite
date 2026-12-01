@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.2';
+  const APP_VERSION = '2.4.3';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -1183,24 +1183,28 @@
     openModal('manualModal', '#manualStartTime');
     if (!m) captureManualLocation(true);
   }
-  // The break is a <select>; an unusual saved value (e.g. 25 min) gets its own option.
+  // Break: a <select> of common lengths plus "Custom…", which shows a minutes box.
   function setManualBreak(min) {
     const sel = $('manualBreak');
     const v = String(Math.round(clampNum(min, 0, 1440, 0)));
-    if (![...sel.options].some(o => o.value === v)) {
-      sel.querySelectorAll('option[data-custom]').forEach(o => o.remove());
-      const n = Number(v);
-      const o = new Option(n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ''}`, v);
-      o.dataset.custom = '1';
-      const after = [...sel.options].find(x => Number(x.value) > Number(v));
-      sel.add(o, after || null);
-    }
-    sel.value = v;
+    const preset = [...sel.options].some(o => o.value === v);
+    sel.value = preset ? v : 'custom';
+    $('manualBreakCustom').value = preset ? '' : v;
+    syncManualBreakCustom(false);
+  }
+  function syncManualBreakCustom(focus) {
+    const custom = $('manualBreak').value === 'custom';
+    $('manualBreakCustomField').hidden = !custom;
+    if (custom && focus) $('manualBreakCustom').focus();
+  }
+  function manualBreakMinutes() {
+    const sel = $('manualBreak').value;
+    return Math.round(clampNum(sel === 'custom' ? $('manualBreakCustom').value : sel, 0, 1440, 0));
   }
   function updateManualDuration() {
     const t = manualTimes();
     const out = $('manualDuration'), span = $('manualSpan');
-    const brkMin = clampNum($('manualBreak').value, 0, 1440, 0);
+    const brkMin = manualBreakMinutes();
     if (!t) { out.textContent = '—'; span.textContent = 'Choose the date and times.'; return; }
     const gross = new Date(t.end) - new Date(t.start);
     if (gross <= 0) { out.textContent = '—'; span.textContent = 'End time must be different from start time.'; return; }
@@ -1240,7 +1244,7 @@
     // Inputs are minute-precision: keep the exact original timestamp when a value was not changed.
     const start = !times ? null : (original && times.startLocal === toLocalInput(original.startTime) ? original.startTime : times.start);
     const end = !times ? null : (original && times.endLocal === toLocalInput(original.endTime) ? original.endTime : times.end);
-    const brk = Math.round(clampNum($('manualBreak').value, 0, 1440, 0));
+    const brk = manualBreakMinutes();
     const notes = multiline($('manualNotes').value).slice(0, 1000);
     const excl = $('manualExclude').checked;
     if (!start || !end) return showMessage('Choose the day, the start time and the end time.', 'Check the times');
@@ -2535,10 +2539,11 @@
     updatePaymentTotal();
   });
   $('paymentAmount').addEventListener('input', () => { paymentDraft.amountTouched = true; });
-  ['manualDate', 'manualStartTime', 'manualEndTime', 'manualBreak'].forEach(id => {
+  ['manualDate', 'manualStartTime', 'manualEndTime', 'manualBreak', 'manualBreakCustom'].forEach(id => {
     $(id).addEventListener('input', updateManualDuration);
     $(id).addEventListener('change', updateManualDuration);
   });
+  $('manualBreak').addEventListener('change', () => syncManualBreakCustom(true));
   $('storeName').addEventListener('input', () => { if ((pendingLogo || logo).mode === 'badge') renderLogoChoice(); });
   $('addressSearchInput').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); searchAddress(); } });
   $('logoUploadInput').addEventListener('change', handleLogoUpload);

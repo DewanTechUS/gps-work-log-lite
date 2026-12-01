@@ -114,7 +114,7 @@
       <footer class="app-footer sidebar-foot">
         <img src="assets/app-logo.png" alt="" width="24" height="24" />
         <div>
-          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.2</span></span></span>
+          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.3</span></span></span>
           <span>© <span id="footerYear">2026</span> Dewan Mahmud</span>
         </div>
       </footer>
@@ -472,8 +472,10 @@
               <option value="45">45 min</option>
               <option value="60">1 hour</option>
               <option value="90">1 h 30 min</option>
+              <option value="custom">Custom…</option>
             </select>
           </label>
+          <label class="field span-2" id="manualBreakCustomField" hidden><span>Custom break (minutes)</span><input id="manualBreakCustom" type="number" min="0" max="600" step="1" inputmode="numeric" placeholder="e.g. 25" /></label>
           <label class="field"><span>Start</span><input id="manualStartTime" type="time" /></label>
           <label class="field"><span>End</span><input id="manualEndTime" type="time" /></label>
         </div>

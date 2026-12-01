@@ -459,6 +459,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .chip-input input { width: 74px; min-height: 38px; padding: 6px 10px; text-align: center; }
 .manual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
 .manual-grid .field { min-width: 0; }
+.manual-grid .span-2 { grid-column: 1 / -1; }
 .manual-grid input, .manual-grid select { width: 100%; min-width: 0; }
 .manual-total {
   display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 12px;
