@@ -85,36 +85,44 @@
         <span>Menu</span>
         <button class="icon-btn close-menu-btn" type="button" data-action="close-menu" aria-label="Close menu">×</button>
       </div>
-      <div class="nav-group">
-        <span class="nav-label">Reports</span>
-        <button type="button" class="nav-item" data-action="open-report"><svg class="ic" aria-hidden="true"><use href="#i-report"/></svg>Generate Report</button>
-        <button type="button" class="nav-item" data-action="export-csv"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg>Export CSV</button>
-        <button type="button" class="nav-item" data-action="copy-summary"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Summary</button>
-      </div>
-      <div class="nav-group">
-        <span class="nav-label">Setup</span>
-        <button type="button" class="nav-item" data-action="open-report-setup"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Report Setup</button>
-        <button type="button" class="nav-item" data-action="open-pay-setup"><svg class="ic" aria-hidden="true"><use href="#i-dollar"/></svg>Pay Setup</button>
-        <button type="button" class="nav-item" data-action="enable-notifications"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Notifications</button>
-        <button type="button" id="installBtn" class="nav-item" data-action="install" hidden><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg>Install App</button>
-      </div>
-      <div class="nav-group">
-        <span class="nav-label">Data</span>
-        <button type="button" class="nav-item" data-action="backup"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Backup (download)</button>
-        <button type="button" class="nav-item" data-action="restore"><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg>Restore from backup</button>
-        <button type="button" class="nav-item" data-action="open-status"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Work Status Checks</button>
-        <button type="button" class="nav-item" data-action="open-terms"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Backup &amp; Accuracy Notice</button>
-        <button type="button" class="nav-item danger-text" data-action="clear-all"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear all data</button>
-      </div>
-      <div class="nav-group">
-        <span class="nav-label">About</span>
-        <a class="nav-item" href="privacy.html"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Privacy Policy</a>
-        <a class="nav-item" href="support.html"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>Help &amp; Support</a>
-      </div>
+      <details class="nav-group">
+        <summary class="nav-label">Reports<svg class="ic chev" aria-hidden="true"><use href="#i-right"/></svg></summary>
+        <div class="nav-items">
+          <button type="button" class="nav-item" data-action="open-report"><svg class="ic" aria-hidden="true"><use href="#i-report"/></svg>Generate Report</button>
+          <button type="button" class="nav-item" data-action="export-csv"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg>Export CSV</button>
+          <button type="button" class="nav-item" data-action="copy-summary"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Summary</button>
+        </div>
+      </details>
+      <details class="nav-group">
+        <summary class="nav-label">Setup<svg class="ic chev" aria-hidden="true"><use href="#i-right"/></svg></summary>
+        <div class="nav-items">
+          <button type="button" class="nav-item" data-action="open-report-setup"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Report Setup</button>
+          <button type="button" class="nav-item" data-action="open-pay-setup"><svg class="ic" aria-hidden="true"><use href="#i-dollar"/></svg>Pay Setup</button>
+          <button type="button" class="nav-item" data-action="enable-notifications"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Notifications</button>
+          <button type="button" id="installBtn" class="nav-item" data-action="install" hidden><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg>Install App</button>
+        </div>
+      </details>
+      <details class="nav-group">
+        <summary class="nav-label">Data<svg class="ic chev" aria-hidden="true"><use href="#i-right"/></svg></summary>
+        <div class="nav-items">
+          <button type="button" class="nav-item" data-action="backup"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Backup (download)</button>
+          <button type="button" class="nav-item" data-action="restore"><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg>Restore from backup</button>
+          <button type="button" class="nav-item" data-action="open-status"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Work Status Checks</button>
+          <button type="button" class="nav-item" data-action="open-terms"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Backup &amp; Accuracy Notice</button>
+          <button type="button" class="nav-item danger-text" data-action="clear-all"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear all data</button>
+        </div>
+      </details>
+      <details class="nav-group">
+        <summary class="nav-label">About<svg class="ic chev" aria-hidden="true"><use href="#i-right"/></svg></summary>
+        <div class="nav-items">
+          <a class="nav-item" href="privacy.html"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Privacy Policy</a>
+          <a class="nav-item" href="support.html"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>Help &amp; Support</a>
+        </div>
+      </details>
       <footer class="app-footer sidebar-foot">
         <img src="assets/app-logo.png" alt="" width="24" height="24" />
         <div>
-          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.3</span></span></span>
+          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.4</span></span></span>
           <span>© <span id="footerYear">2026</span> Dewan Mahmud</span>
         </div>
       </footer>

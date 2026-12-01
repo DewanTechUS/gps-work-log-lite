@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.3';
+  const APP_VERSION = '2.4.4';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -569,9 +569,13 @@
     $('sidebar').classList.add('open');
     $('sidebarScrim').hidden = false;
     $('menuBtn').setAttribute('aria-expanded', 'true');
-    const first = $('sidebar').querySelector('.nav-item');
+    const first = $('sidebar').querySelector('.nav-label');
     requestAnimationFrame(() => first && first.focus());
   }
+  // Menu categories: opening one closes the others (keeps the menu short).
+  document.querySelectorAll('#sidebar .nav-group').forEach(g => g.addEventListener('toggle', () => {
+    if (g.open) document.querySelectorAll('#sidebar .nav-group[open]').forEach(o => { if (o !== g) o.open = false; });
+  }));
   function closeSidebar() {
     const sb = $('sidebar');
     if (!sb.classList.contains('open')) return;
