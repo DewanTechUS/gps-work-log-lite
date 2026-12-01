@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.1';
+  const APP_VERSION = '2.4.2';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -1160,17 +1160,19 @@
     const m = id ? manual.shifts.find(x => x.id === id) : null;
     if (id && !m) { toast('Manual shift not found.', 'error'); return; }
     manualEdit = { id: m ? m.id : null, location: m ? (m.manualPunchInLocation || null) : null, capturing: false };
-    $('manualTitle').textContent = m ? 'Edit Manual Shift' : 'New Manual Shift';
+    $('manualTitle').textContent = m ? 'Edit Shift' : 'Add a Shift';
     $('manualEmployee').value = m ? str(m.employee) : profile.employeeName;
     if (m) {
       setManualTimes(m.startTime, m.endTime);
     } else {
-      // Sensible default: an 8-hour shift ending now (rounded to 5 minutes).
+      // Default: today's date, an 8-hour shift ending now (rounded to 5 minutes).
+      // Early in the morning (before 8 AM) the times wrap past midnight, but the date stays today.
       const end = new Date(); end.setSeconds(0, 0); end.setMinutes(end.getMinutes() - (end.getMinutes() % 5));
       setManualTimes(new Date(end.getTime() - 8 * HOUR_MS).toISOString(), end.toISOString());
+      $('manualDate').value = toDateInput(new Date());
     }
     $('manualModal').querySelector('.more-options').open = !!m && (isExcluded(m) || str(m.employee) !== profile.employeeName);
-    $('manualBreak').value = m ? String(clampNum(m.unpaidBreakMinutes, 0, 1440, 0)) : String(pay.unpaidBreakMinutes || 0);
+    setManualBreak(m ? m.unpaidBreakMinutes : pay.unpaidBreakMinutes);
     $('manualNotes').value = m ? multiline(m.notes) : '';
     $('manualExclude').checked = m ? isExcluded(m) : false;
     $('manualReason').value = '';
@@ -1181,14 +1183,25 @@
     openModal('manualModal', '#manualStartTime');
     if (!m) captureManualLocation(true);
   }
+  // The break is a <select>; an unusual saved value (e.g. 25 min) gets its own option.
+  function setManualBreak(min) {
+    const sel = $('manualBreak');
+    const v = String(Math.round(clampNum(min, 0, 1440, 0)));
+    if (![...sel.options].some(o => o.value === v)) {
+      sel.querySelectorAll('option[data-custom]').forEach(o => o.remove());
+      const n = Number(v);
+      const o = new Option(n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ''}`, v);
+      o.dataset.custom = '1';
+      const after = [...sel.options].find(x => Number(x.value) > Number(v));
+      sel.add(o, after || null);
+    }
+    sel.value = v;
+  }
   function updateManualDuration() {
     const t = manualTimes();
     const out = $('manualDuration'), span = $('manualSpan');
     const brkMin = clampNum($('manualBreak').value, 0, 1440, 0);
-    document.querySelectorAll('[data-manual-break]').forEach(c => c.classList.toggle('active', Number(c.dataset.manualBreak) === brkMin));
-    const today = toDateInput(new Date()), yesterday = toDateInput(addDays(new Date(), -1));
-    document.querySelectorAll('[data-manual-day]').forEach(c => c.classList.toggle('active', $('manualDate').value === (c.dataset.manualDay === '0' ? today : yesterday)));
-    if (!t) { out.textContent = '—'; span.textContent = 'Choose the day and times.'; return; }
+    if (!t) { out.textContent = '—'; span.textContent = 'Choose the date and times.'; return; }
     const gross = new Date(t.end) - new Date(t.start);
     if (gross <= 0) { out.textContent = '—'; span.textContent = 'End time must be different from start time.'; return; }
     const brk = Math.min(gross, brkMin * 60000);
@@ -2459,19 +2472,6 @@
     const closer = t.closest('[data-close]');
     if (closer) { const m = closer.closest('.modal'); if (m) closeModal(m.id); return; }
     if (t.classList.contains('modal') && t.id !== 'termsModal') { closeModal(t.id); return; }
-
-    const dayChip = t.closest('[data-manual-day]');
-    if (dayChip) {
-      $('manualDate').value = toDateInput(addDays(new Date(), Number(dayChip.dataset.manualDay)));
-      updateManualDuration();
-      return;
-    }
-    const breakChip = t.closest('[data-manual-break]');
-    if (breakChip) {
-      $('manualBreak').value = breakChip.dataset.manualBreak;
-      updateManualDuration();
-      return;
-    }
 
     const filter = t.closest('[data-history-filter]');
     if (filter) { historyFilter = filter.dataset.historyFilter; renderHistory(); return; }

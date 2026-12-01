@@ -114,7 +114,7 @@
       <footer class="app-footer sidebar-foot">
         <img src="assets/app-logo.png" alt="" width="24" height="24" />
         <div>
-          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.1</span></span></span>
+          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.2</span></span></span>
           <span>© <span id="footerYear">2026</span> Dewan Mahmud</span>
         </div>
       </footer>
@@ -461,34 +461,26 @@
         <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
       </div>
       <div class="modal-body form-grid manual-form">
-        <p class="full form-intro">Add a shift you forgot to punch. Pick the day, then the times you worked.</p>
-        <div class="field full">
-          <span id="manualDateLabel">Day</span>
-          <div class="date-row">
-            <input id="manualDate" type="date" aria-labelledby="manualDateLabel" />
-            <div class="chips" role="group" aria-label="Quick day">
-              <button type="button" class="chip" data-manual-day="0">Today</button>
-              <button type="button" class="chip" data-manual-day="-1">Yesterday</button>
-            </div>
-          </div>
-        </div>
-        <label class="field"><span>Start time</span><input id="manualStartTime" type="time" /></label>
-        <label class="field"><span>End time</span><input id="manualEndTime" type="time" /></label>
-        <div class="field full">
-          <span id="manualBreakLabel">Unpaid break</span>
-          <div class="chips" role="group" aria-labelledby="manualBreakLabel">
-            <button type="button" class="chip" data-manual-break="0">None</button>
-            <button type="button" class="chip" data-manual-break="15">15 min</button>
-            <button type="button" class="chip" data-manual-break="30">30 min</button>
-            <button type="button" class="chip" data-manual-break="45">45 min</button>
-            <button type="button" class="chip" data-manual-break="60">1 hour</button>
-            <label class="chip-input"><input id="manualBreak" type="number" min="0" max="600" step="1" inputmode="numeric" placeholder="0" aria-label="Break minutes" /> min</label>
-          </div>
+        <div class="manual-grid full">
+          <label class="field"><span>Date</span><input id="manualDate" type="date" /></label>
+          <label class="field"><span>Unpaid break</span>
+            <select id="manualBreak">
+              <option value="0">No break</option>
+              <option value="15">15 min</option>
+              <option value="20">20 min</option>
+              <option value="30">30 min</option>
+              <option value="45">45 min</option>
+              <option value="60">1 hour</option>
+              <option value="90">1 h 30 min</option>
+            </select>
+          </label>
+          <label class="field"><span>Start</span><input id="manualStartTime" type="time" /></label>
+          <label class="field"><span>End</span><input id="manualEndTime" type="time" /></label>
         </div>
         <div class="manual-total full" aria-live="polite">
           <span>Paid time</span>
           <strong id="manualDuration">—</strong>
-          <small id="manualSpan" class="muted"></small>
+          <small id="manualSpan"></small>
         </div>
         <label class="field full"><span>Notes <em class="optional">(optional)</em></span><textarea id="manualNotes" rows="2" placeholder="e.g. Covered the closing shift"></textarea></label>
         <label class="field full" id="manualReasonField" hidden><span>Reason for this change</span><textarea id="manualReason" rows="2" placeholder="Required. Shown on the report for transparency."></textarea></label>
