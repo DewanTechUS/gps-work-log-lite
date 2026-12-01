@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.0';
+  const APP_VERSION = '2.4.1';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -2588,6 +2588,7 @@
      Start
      ========================================================= */
   $('footerYear').textContent = String(new Date().getFullYear());
+  $('footerVersion').textContent = APP_VERSION;
   renderClock();
   renderAll();
   startAwayWatch();
