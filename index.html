@@ -116,20 +116,16 @@
 
     <main id="main" class="content" tabindex="-1">
       <!-- Current shift -->
-      <section class="panel clock-panel" aria-labelledby="currentShiftTitle">
+      <section class="panel clock-panel" data-state="off" aria-labelledby="currentShiftTitle">
         <div class="clock-card">
           <div class="clock-top">
             <h2 id="currentShiftTitle">Current Shift</h2>
-            <span id="liveDate"></span>
+            <span class="clock-now"><span id="liveDate"></span><span class="sep" aria-hidden="true">·</span><span id="liveTime">--:--</span></span>
           </div>
-          <div id="liveTime" class="live-time">--:--</div>
           <div id="liveCounter" class="live-counter off" aria-live="off">
-            <span class="live-dot" aria-hidden="true"></span>
-            <div class="live-main">
-              <span id="liveCounterLabel">Not on the clock</span>
-              <strong id="liveCounterTime">0h 00m 00s</strong>
-            </div>
-            <small id="liveBreakTime">Break: 0h 00m</small>
+            <div class="live-status"><span class="live-dot" aria-hidden="true"></span><span id="liveCounterLabel">Off the clock</span></div>
+            <strong id="liveCounterTime" class="live-timer">0:00:00</strong>
+            <small id="liveBreakTime" class="live-meta">Punch in to start tracking your shift.</small>
           </div>
         </div>
 
@@ -148,8 +144,8 @@
         </div>
 
         <div id="activeShiftBox" class="info-box" hidden>
-          <div class="info-line"><span><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Started</span><strong id="activeStart">—</strong></div>
-          <div class="info-line"><span><svg class="ic" aria-hidden="true"><use href="#i-break"/></svg>Break time</span><strong id="activeBreakTime">0h 00m</strong></div>
+          <div class="info-line dup"><span><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Started</span><strong id="activeStart">—</strong></div>
+          <div class="info-line dup"><span><svg class="ic" aria-hidden="true"><use href="#i-break"/></svg>Break time</span><strong id="activeBreakTime">0h 00m</strong></div>
           <div class="info-line"><span><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Location</span><strong id="activeAddress">—</strong></div>
           <a id="activeMapLink" class="map-link" href="#" target="_blank" rel="noopener" hidden>Open in Maps ↗</a>
         </div>
@@ -162,49 +158,39 @@
           <button class="btn primary btn-sm" type="button" data-action="open-report"><svg class="ic" aria-hidden="true"><use href="#i-report"/></svg>Generate Report</button>
         </div>
 
-        <div class="range-bar" data-range-root>
-          <label class="field">
-            <span>Period</span>
-            <select data-range="type">
-              <option value="weekly">This Week</option>
-              <option value="biweekly">Last 2 Weeks</option>
-              <option value="monthly">This Month</option>
-              <option value="all">All Records</option>
-              <option value="custom">Custom Range</option>
-            </select>
-          </label>
-          <label class="field range-weekstart">
-            <span>Week starts</span>
-            <select data-range="weekStart">
-              <option value="0">Sunday</option>
-              <option value="1">Monday</option>
-              <option value="2">Tuesday</option>
-              <option value="3">Wednesday</option>
-              <option value="4">Thursday</option>
-              <option value="5">Friday</option>
-              <option value="6">Saturday</option>
-            </select>
-          </label>
-          <label class="field range-custom">
-            <span>Start date</span>
-            <input type="date" data-range="start" />
-          </label>
-          <label class="field range-custom">
-            <span>End date</span>
-            <input type="date" data-range="end" />
-          </label>
-        </div>
-        <div class="range-pager">
-          <button class="icon-btn" type="button" data-action="range-prev" aria-label="Previous period"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
-          <span class="range-label" data-range-label>—</span>
-          <button class="icon-btn" type="button" data-action="range-next" aria-label="Next period"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
+        <div class="dash-toolbar">
+          <div class="range-bar" data-range-root>
+            <label class="field range-type">
+              <span class="sr-only">Period</span>
+              <select data-range="type" aria-label="Period">
+                <option value="weekly">This Week</option>
+                <option value="biweekly">Last 2 Weeks</option>
+                <option value="monthly">This Month</option>
+                <option value="all">All Records</option>
+                <option value="custom">Custom Range</option>
+              </select>
+            </label>
+            <label class="field range-custom">
+              <span>Start date</span>
+              <input type="date" data-range="start" />
+            </label>
+            <label class="field range-custom">
+              <span>End date</span>
+              <input type="date" data-range="end" />
+            </label>
+          </div>
+          <div class="range-pager">
+            <button class="icon-btn" type="button" data-action="range-prev" aria-label="Previous period"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
+            <span class="range-label" data-range-label>—</span>
+            <button class="icon-btn" type="button" data-action="range-next" aria-label="Next period"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
+          </div>
         </div>
 
         <div class="stats-grid">
-          <div class="stat stat-blue"><svg class="ic stat-ic" aria-hidden="true"><use href="#i-clock"/></svg><span>Paid hours</span><strong id="statPaidHours">0h 00m</strong><small id="statShiftCount">0 shifts</small></div>
-          <div class="stat stat-violet"><svg class="ic stat-ic" aria-hidden="true"><use href="#i-today"/></svg><span>Today</span><strong id="statToday">0h 00m</strong><small>Includes running shift</small></div>
-          <div class="stat stat-amber"><svg class="ic stat-ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>Estimated wages</span><strong id="statWages">$0.00</strong><small id="statOvertime">No overtime</small></div>
-          <div class="stat stat-accent"><svg class="ic stat-ic" aria-hidden="true"><use href="#i-star"/></svg><span>Estimated total</span><strong id="statTotal">$0.00</strong><small id="statAdjustments">Tips, bonus &amp; deductions</small></div>
+          <div class="stat"><span>Paid hours</span><strong id="statPaidHours">0h 00m</strong><small id="statShiftCount">0 shifts</small></div>
+          <div class="stat"><span>Today</span><strong id="statToday">0h 00m</strong><small>Includes running shift</small></div>
+          <div class="stat"><span>Estimated wages</span><strong id="statWages">$0.00</strong><small id="statOvertime">No overtime</small></div>
+          <div class="stat stat-accent"><span>Estimated total</span><strong id="statTotal">$0.00</strong><small id="statAdjustments">Tips, bonus &amp; deductions</small></div>
         </div>
       </section>
 
@@ -340,6 +326,18 @@
         <label class="check self-end"><input id="showRateOnReport" type="checkbox" /> Show hourly rate on report</label>
         <label class="field"><span>Overtime after (hours per week)</span><input id="overtimeThreshold" type="number" min="0" step="0.25" inputmode="decimal" placeholder="40" /><small class="hint">0 = no overtime</small></label>
         <label class="field"><span>Overtime multiplier</span><input id="overtimeMultiplier" type="number" min="1" step="0.1" inputmode="decimal" placeholder="1.5" /></label>
+        <label class="field"><span>Workweek starts on</span>
+          <select data-range="weekStart">
+            <option value="0">Sunday</option>
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+          </select>
+          <small class="hint">Used for weekly overtime and "This Week". Saved right away.</small>
+        </label>
         <fieldset class="full sub-group">
           <legend>Breaks (Punch shifts)</legend>
           <label class="field"><span>Paid break allowance (min per shift)</span><input id="paidBreakMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="0" /><small class="hint">Recorded break time up to this many minutes stays paid.</small></label>

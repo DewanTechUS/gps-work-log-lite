@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.2.0';
+  const APP_VERSION = '2.3.0';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -230,6 +230,11 @@
   function fmtDurSec(ms) {
     const t = Math.floor(Math.max(0, ms) / 1000);
     return `${Math.floor(t / 3600)}h ${pad(Math.floor((t % 3600) / 60))}m ${pad(t % 60)}s`;
+  }
+  /** Stopwatch format for the live timer: 2:54:07 */
+  function fmtTimer(ms) {
+    const t = Math.floor(Math.max(0, ms) / 1000);
+    return `${Math.floor(t / 3600)}:${pad(Math.floor((t % 3600) / 60))}:${pad(t % 60)}`;
   }
   function fmtHours(h) { return (Math.round(h * 100) / 100).toFixed(2); }
   function fmtDate(d) { return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
@@ -831,8 +836,8 @@
 
   function renderClock() {
     const now = new Date();
-    $('liveTime').textContent = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-    $('liveDate').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    $('liveTime').textContent = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    $('liveDate').textContent = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   }
 
   /** Buttons keep their icon; only the text label changes. */
@@ -881,20 +886,23 @@
   function renderLive() {
     const active = getActive();
     const counter = $('liveCounter');
+    const panel = document.querySelector('.clock-panel');
     if (active) {
       const e = autoEntry(active, Date.now());
       const onBreak = !!openBreak(active);
       counter.className = 'live-counter ' + (onBreak ? 'break' : 'on');
-      $('liveCounterLabel').textContent = onBreak ? 'On break' : 'Working time';
-      $('liveCounterTime').textContent = fmtDurSec(e.workingMs);
-      $('liveBreakTime').textContent = `Break: ${fmtDurSec(e.breakMs)}`;
+      if (panel) panel.dataset.state = onBreak ? 'break' : 'on';
+      $('liveCounterLabel').textContent = onBreak ? 'On break' : 'Working';
+      $('liveCounterTime').textContent = fmtTimer(e.workingMs);
+      $('liveBreakTime').textContent = `Since ${fmtTime(active.timeIn)}${e.breakMs ? ` · Break ${fmtTimer(e.breakMs)}` : ''}`;
       $('activeBreakTime').textContent = fmtDur(e.breakMs);
       document.querySelectorAll('[data-live-working]').forEach(el => { el.textContent = fmtDur(e.workingMs); });
     } else {
       counter.className = 'live-counter off';
-      $('liveCounterLabel').textContent = 'Not on the clock';
-      $('liveCounterTime').textContent = '0h 00m 00s';
-      $('liveBreakTime').textContent = 'Break: 0h 00m';
+      if (panel) panel.dataset.state = 'off';
+      $('liveCounterLabel').textContent = 'Off the clock';
+      $('liveCounterTime').textContent = '0:00:00';
+      $('liveBreakTime').textContent = 'Punch in to start tracking your shift.';
     }
     $('statToday').textContent = fmtDur(todayMs());
   }
@@ -929,7 +937,7 @@
 
   function pillsFor(e) {
     const p = [];
-    p.push(e.kind === 'auto' ? '<span class="pill auto">Punch</span>' : '<span class="pill manual">Manual</span>');
+    if (e.kind === 'manual') p.push('<span class="pill manual">Manual</span>');
     if (e.active) p.push('<span class="pill running">Running</span>');
     if (e.excluded) p.push('<span class="pill excluded">Excluded</span>');
     if (e.gps.length) p.push('<span class="pill gps">GPS issue</span>');
