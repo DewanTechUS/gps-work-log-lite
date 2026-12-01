@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.4';
+  const APP_VERSION = '2.4.5';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -241,6 +241,7 @@
   /** Rounds to whole cents (half away from zero), avoiding binary floating-point drift. */
   function cents(n) { return Number.isFinite(n) ? Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-7) / 100 : 0; }
   function fmtDur(ms) {
+    if (ms > 0 && ms < 60000) return '< 1 min'; // a few seconds still shows as time worked, not 0h 00m
     const m = Math.floor(Math.max(0, ms) / 60000);
     return `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
   }
@@ -939,6 +940,7 @@
       $('shiftFacts').hidden = true;
     }
     $('statToday').textContent = fmtDur(todayMs());
+    $('statTodayHint').textContent = active ? 'Includes current shift' : 'Time worked today';
   }
 
   function syncRangeControls() {
@@ -959,20 +961,20 @@
     if (sum.excludedCount) parts.push(`${sum.excludedCount} excluded`);
     $('statShiftCount').textContent = parts.join(' · ');
     $('statWages').textContent = money(sum.wages);
-    $('statOvertime').textContent = sum.overtimeHours > 0 ? `${fmtHours(sum.overtimeHours)} h overtime` : (pay.hourlyRate > 0 ? `${money(pay.hourlyRate)}/hr` : 'Set your rate in Pay Setup');
+    $('statOvertime').textContent = sum.overtimeHours > 0 ? `${fmtHours(sum.overtimeHours)} h overtime` : (pay.hourlyRate > 0 ? `At ${money(pay.hourlyRate)}/hr` : 'Set your rate in Pay Setup');
     $('statTotal').textContent = money(sum.total);
     const adj = [];
     if (sum.tips) adj.push(`+${money(sum.tips)} tips`);
     if (sum.bonus) adj.push(`+${money(sum.bonus)} bonus`);
     if (sum.deductions) adj.push(`−${money(sum.deductions)} deductions`);
-    $('statAdjustments').textContent = adj.length ? adj.join(' · ') : 'Wages + tips, bonus, deductions';
+    $('statAdjustments').textContent = adj.length ? adj.join(' · ') : 'No tips, bonus or deductions added';
     const ps = $('payStatusText'), btn = $('recordPaymentBtn');
     if (!sum.counted.length) {
-      ps.innerHTML = 'No completed shifts in this period yet.';
+      ps.innerHTML = 'No finished shifts in this period yet.';
     } else if (!sum.unpaidCount) {
-      ps.innerHTML = `<span class="paid-text">All paid</span> · ${money(sum.paidAmount)} for ${sum.paidCount} shift${sum.paidCount === 1 ? '' : 's'}`;
+      ps.innerHTML = `<span class="paid-text">All paid</span> · you received ${money(sum.paidAmount)} for ${sum.paidCount} shift${sum.paidCount === 1 ? '' : 's'}`;
     } else {
-      ps.innerHTML = `<span class="owed-text">${money(sum.unpaidAmount)} not paid yet</span> (${sum.unpaidCount} shift${sum.unpaidCount === 1 ? '' : 's'})${sum.paidCount ? ` · ${money(sum.paidAmount)} paid` : ''}`;
+      ps.innerHTML = `<span class="owed-text">${money(sum.unpaidAmount)} not paid yet</span> for ${sum.unpaidCount} shift${sum.unpaidCount === 1 ? '' : 's'}${sum.paidCount ? ` · ${money(sum.paidAmount)} already paid` : ''}`;
     }
     btn.disabled = !sum.unpaidCount;
     renderLive();
@@ -1003,7 +1005,7 @@
     const countedHere = list.filter(e => !e.active && !e.excluded);
     const hrs = countedHere.reduce((s, e) => s + e.paidMs, 0);
     const amt = countedHere.reduce((s, e) => s + e.pay, 0);
-    summary.textContent = `${sum.period.text} · ${list.length} record${list.length === 1 ? '' : 's'} · ${fmtDur(hrs)} paid · ${money(amt)} est.`;
+    summary.textContent = `${sum.period.text} · ${list.length} shift${list.length === 1 ? '' : 's'} · ${fmtDur(hrs)} worked · ${money(amt)} earned (estimate)`;
     $('historyEmpty').hidden = list.length > 0;
 
     $('historyList').innerHTML = list.map(e => {
@@ -1011,7 +1013,7 @@
       const amount = e.active ? '—' : money(e.excluded ? e.potentialPay : e.pay);
       const dur = e.active
         ? `<small data-live-working>${fmtDur(e.workingMs)}</small>`
-        : `<small>${fmtDur(e.paidMs)} paid</small>`;
+        : `<small>${fmtDur(e.paidMs)} worked</small>`;
       const rows = [];
       if (e.kind === 'auto') {
         const inIssue = e.gps.find(g => String(g.type || '').includes('punch_in'));
@@ -1024,9 +1026,9 @@
       }
       if (!e.active) {
         // Plain-language calculation so users can check every shift themselves.
-        rows.push(['Time', `${fmtDur(e.grossMs)} on the clock${e.unpaidBreakMs ? ` − ${fmtDur(e.unpaidBreakMs)} unpaid break${e.autoDeducted ? ' (automatic)' : ''}` : ''} = <b>${fmtDur(e.paidMs)} paid</b>`]);
+        rows.push(['Time', `${fmtDur(e.grossMs)} on the clock${e.unpaidBreakMs ? ` − ${fmtDur(e.unpaidBreakMs)} unpaid break${e.autoDeducted ? ' (automatic)' : ''}` : ''} = <b>${fmtDur(e.paidMs)} worked</b>`]);
         if (e.breakMs && e.kind === 'auto') {
-          rows.push(['Breaks', `${fmtDur(e.breakMs)} taken${e.paidBreakMs ? ` · ${fmtDur(e.paidBreakMs)} paid` : ''}${e.unpaidBreakMs ? ` · ${fmtDur(e.unpaidBreakMs)} unpaid` : ''}`]);
+          rows.push(['Breaks', `${fmtDur(e.breakMs)} taken${e.paidBreakMs ? ` · ${fmtDur(e.paidBreakMs)} paid break` : ''}${e.unpaidBreakMs ? ` · ${fmtDur(e.unpaidBreakMs)} unpaid` : ''}`]);
         }
         if (e.excluded) {
           rows.push(['Pay', `Excluded from totals (would be ${money(e.potentialPay)})`]);
@@ -1463,7 +1465,7 @@
      Report
      ========================================================= */
   const REPORT_COLUMNS = [
-    ['#', 4], ['Date', 9], ['Type', 7], ['Time', 12], ['Location', 25], ['Break', 7], ['Paid hrs', 7], ['Pay', 8], ['Notes', 21]
+    ['#', 4], ['Date', 9], ['Type', 7], ['Time', 12], ['Location', 25], ['Break', 7], ['Hours', 7], ['Pay', 8], ['Notes', 21]
   ];
 
   function reportNotes(e) {
@@ -1529,7 +1531,7 @@
         <td data-label="Time"><span${strike}>${escapeHtml(timeRange(e.start, e.end))}</span></td>
         <td data-label="Location">${location}</td>
         <td data-label="Break" class="num">${e.unpaidBreakMs || e.paidBreakMs ? fmtDur(e.unpaidBreakMs + e.paidBreakMs) : '—'}</td>
-        <td data-label="Paid hrs" class="num"><span${strike}>${fmtHours(e.paidMs / HOUR_MS)}</span></td>
+        <td data-label="Hours" class="num"><span${strike}>${fmtHours(e.paidMs / HOUR_MS)}</span></td>
         <td data-label="Pay" class="num">${e.excluded ? `<span class="r-strike">${money(e.potentialPay)}</span><br>${money(0)}` : money(e.pay)}</td>
         <td data-label="Notes">${reportNotes(e)}</td>
       </tr>`;
@@ -1579,7 +1581,7 @@
       </header>
 
       <div class="r-tiles">
-        <div class="r-tile"><span>Paid hours</span><strong>${fmtHours(sum.paidMs / HOUR_MS)}</strong><small>${fmtDur(sum.paidMs)}</small></div>
+        <div class="r-tile"><span>Hours worked</span><strong>${fmtHours(sum.paidMs / HOUR_MS)}</strong><small>${fmtDur(sum.paidMs)}</small></div>
         <div class="r-tile"><span>Shifts counted</span><strong>${sum.counted.length}</strong><small>${sum.autoCount} punch · ${sum.manualCount} manual${sum.excludedCount ? ` · ${sum.excludedCount} excluded` : ''}</small></div>
         <div class="r-tile"><span>Estimated wages</span><strong>${money(sum.wages)}</strong><small>${sum.overtimeHours > 0 ? `incl. ${fmtHours(sum.overtimeHours)} h overtime` : 'No overtime'}</small></div>
         <div class="r-tile ${sum.unpaidCount ? 'owed' : ''}"><span>Payment status</span><strong>${sum.counted.length && !sum.unpaidCount ? 'All paid' : money(sum.unpaidAmount) + ' owed'}</strong><small>${money(sum.paidAmount)} paid · ${sum.unpaidCount} shift${sum.unpaidCount === 1 ? '' : 's'} not paid</small></div>
@@ -1965,7 +1967,7 @@
 
     // Summary tiles
     const tiles = [
-      ['PAID HOURS', fmtHours(sum.paidMs / HOUR_MS), fmtDur(sum.paidMs)],
+      ['HOURS WORKED', fmtHours(sum.paidMs / HOUR_MS), fmtDur(sum.paidMs)],
       ['SHIFTS COUNTED', String(sum.counted.length), `${sum.autoCount} punch · ${sum.manualCount} manual${sum.excludedCount ? ` · ${sum.excludedCount} excluded` : ''}`],
       ['ESTIMATED WAGES', money(sum.wages), sum.overtimeHours > 0 ? `incl. ${fmtHours(sum.overtimeHours)} h overtime` : 'No overtime'],
       ['PAYMENT STATUS', sum.counted.length && !sum.unpaidCount ? 'All paid' : money(sum.unpaidAmount) + ' owed', `${money(sum.paidAmount)} paid · ${sum.unpaidCount} not paid`],
@@ -2247,7 +2249,7 @@
       `Period: ${sum.period.label} (${sum.period.text})`,
       profile.employeeName ? `Employee: ${profile.employeeName}` : '',
       `Shifts counted: ${sum.counted.length} (${sum.autoCount} punch, ${sum.manualCount} manual)${sum.excludedCount ? `, ${sum.excludedCount} excluded` : ''}`,
-      `Paid hours: ${fmtHours(sum.paidMs / HOUR_MS)} (${fmtDur(sum.paidMs)})`,
+      `Hours worked: ${fmtHours(sum.paidMs / HOUR_MS)} (${fmtDur(sum.paidMs)})`,
       sum.overtimeHours > 0 ? `Overtime: ${fmtHours(sum.overtimeHours)} h` : '',
       `Estimated wages: ${money(sum.wages)}`,
       sum.tips ? `Tips: ${money(sum.tips)}` : '',

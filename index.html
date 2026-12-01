@@ -122,7 +122,7 @@
       <footer class="app-footer sidebar-foot">
         <img src="assets/app-logo.png" alt="" width="24" height="24" />
         <div>
-          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.4</span></span></span>
+          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.5</span></span></span>
           <span>© <span id="footerYear">2026</span> Dewan Mahmud</span>
         </div>
       </footer>
@@ -207,9 +207,9 @@
         </div>
 
         <div class="stats-grid" id="statsGrid">
-          <div class="stat"><span>Paid hours</span><strong id="statPaidHours">0h 00m</strong><small id="statShiftCount">0 shifts</small></div>
-          <div class="stat"><span>Today</span><strong id="statToday">0h 00m</strong><small>Includes running shift</small></div>
-          <div class="stat"><span>Estimated wages</span><strong id="statWages">$0.00</strong><small id="statOvertime">No overtime</small></div>
+          <div class="stat"><span>Hours worked</span><strong id="statPaidHours">0h 00m</strong><small id="statShiftCount">0 shifts</small></div>
+          <div class="stat"><span>Today</span><strong id="statToday">0h 00m</strong><small id="statTodayHint">Time worked today</small></div>
+          <div class="stat"><span>Estimated pay</span><strong id="statWages">$0.00</strong><small id="statOvertime">No overtime</small></div>
           <div class="stat stat-accent"><span>Estimated total</span><strong id="statTotal">$0.00</strong><small id="statAdjustments">Tips, bonus &amp; deductions</small></div>
         </div>
         <div class="pay-status">
@@ -488,7 +488,7 @@
           <label class="field"><span>End</span><input id="manualEndTime" type="time" /></label>
         </div>
         <div class="manual-total full" aria-live="polite">
-          <span>Paid time</span>
+          <span>Time worked</span>
           <strong id="manualDuration">—</strong>
           <small id="manualSpan"></small>
         </div>
