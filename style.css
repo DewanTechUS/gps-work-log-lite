@@ -392,6 +392,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   animation: toast-in .2s ease;
 }
 .toast.error { background: var(--red); }
+.toast.has-action { display: flex; align-items: center; gap: 14px; text-align: left; padding: 8px 8px 8px 18px; }
+.toast-action { flex: none; min-height: 36px; padding: 6px 14px; border: 0; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .14); color: #6ee7b7; font: inherit; font-weight: 700; cursor: pointer; }
+.toast-action:hover { background: rgba(255, 255, 255, .22); }
+.pay-status-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---------- Modals ---------- */
@@ -581,6 +585,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   .tab.active .ic { transform: scale(1.06); }
   .tab:active { transform: scale(.94); }
   .toast { bottom: calc(66px + var(--safe-bottom)); }
+  .history-panel .segmented { display: flex; width: 100%; }
+  .history-panel .segmented button { flex: 1 1 auto; padding: 5px 6px; }
   .shift-facts dd { font-size: 14px; }
   .panel { padding: 16px; }
   .live-timer { font-size: 44px; }

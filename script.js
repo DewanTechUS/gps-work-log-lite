@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.6';
+  const APP_VERSION = '2.4.7';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -241,7 +241,7 @@
   /** Rounds to whole cents (half away from zero), avoiding binary floating-point drift. */
   function cents(n) { return Number.isFinite(n) ? Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-7) / 100 : 0; }
   function fmtDur(ms) {
-    if (ms > 0 && ms < 60000) return '< 1 min'; // a few seconds still shows as time worked, not 0h 00m
+    if (ms > 0 && ms < 60000) return `${Math.max(1, Math.floor(ms / 1000))} sec`; // a short shift shows real seconds ("45 sec"), not 0h 00m
     const m = Math.floor(Math.max(0, ms) / 60000);
     return `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
   }
@@ -493,13 +493,20 @@
      UI primitives: toast, modals, message, confirm
      ========================================================= */
   let toastTimer = null;
-  function toast(text, type = 'success') {
+  // Optional action, e.g. { label: 'Undo', run: fn }: shown as a button and kept on screen longer.
+  function toast(text, type = 'success', action = null) {
     const el = $('toast');
     el.textContent = text;
-    el.className = 'toast' + (type === 'error' ? ' error' : '');
+    el.className = 'toast' + (type === 'error' ? ' error' : '') + (action ? ' has-action' : '');
+    if (action) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'toast-action'; b.textContent = action.label;
+      b.addEventListener('click', () => { clearTimeout(toastTimer); el.hidden = true; action.run(); });
+      el.appendChild(b);
+    }
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+    toastTimer = setTimeout(() => { el.hidden = true; }, action ? 7000 : 2800);
   }
 
   const modalStack = [];
@@ -977,6 +984,7 @@
       ps.innerHTML = `<span class="owed-text">${money(sum.unpaidAmount)} not paid yet</span> for ${sum.unpaidCount} shift${sum.unpaidCount === 1 ? '' : 's'}${sum.paidCount ? ` · ${money(sum.paidAmount)} already paid` : ''}`;
     }
     btn.disabled = !sum.unpaidCount;
+    $('paidShiftsBtn').hidden = !sum.paidCount;
     renderLive();
   }
 
@@ -1000,7 +1008,8 @@
   function renderHistory() {
     const sum = summarize(getPeriod());
     const list = sum.entries.filter(e => historyFilter === 'all' || e.kind === historyFilter
-      || (historyFilter === 'unpaid' && !e.active && !e.excluded && !e.paidOn));
+      || (historyFilter === 'unpaid' && !e.active && !e.excluded && !e.paidOn)
+      || (historyFilter === 'paid' && !e.active && !e.excluded && e.paidOn));
     const summary = $('historySummary');
     const countedHere = list.filter(e => !e.active && !e.excluded);
     const hrs = countedHere.reduce((s, e) => s + e.paidMs, 0);
@@ -2373,14 +2382,25 @@
     saveShifts(); persistManual(); savePayments();
     closeModal('paymentModal');
     renderAll();
-    toast(`Marked ${keys.length} shift${keys.length === 1 ? '' : 's'} as paid`);
+    toast(`Marked ${keys.length} shift${keys.length === 1 ? '' : 's'} as paid`, 'success', { label: 'Undo', run: () => undoPayment(payment.id) });
+  }
+  // Removes a whole payment record and sets its shifts back to Not paid.
+  function undoPayment(id) {
+    const pmt = payments.find(p => p.id === id);
+    if (!pmt) return;
+    pmt.shifts.forEach(k => { const rec = recordByKey(k); if (rec && rec.payment && rec.payment.id === id) delete rec.payment; });
+    payments = payments.filter(p => p !== pmt);
+    saveShifts(); persistManual(); savePayments();
+    renderAll();
+    toast(`Back to Not paid (${pmt.shifts.length} shift${pmt.shifts.length === 1 ? '' : 's'})`);
   }
   async function unmarkPaid(key) {
     const rec = recordByKey(key);
     if (!rec || !rec.payment) return;
-    const ok = await confirmAction({ title: 'Mark as not paid?', text: 'This shift will show as Not paid again. The rest of that payment record stays as it is.', okText: 'Mark as not paid', danger: false });
-    if (!ok) return;
     const pmt = paymentFor(rec);
+    const others = pmt ? pmt.shifts.filter(k => k !== key && recordByKey(k)).length : 0;
+    const ok = await confirmAction({ title: 'Mark as not paid?', text: others ? `This shift will show as Not paid again. The other ${others} shift${others === 1 ? '' : 's'} in that payment stay Paid.` : 'This shift will show as Not paid again.', okText: 'Mark as not paid', danger: false });
+    if (!ok) return;
     delete rec.payment;
     if (pmt) {
       pmt.shifts = pmt.shifts.filter(k => k !== key);
@@ -2440,6 +2460,7 @@
     'download-csv': () => { closeModal('downloadModal'); exportCsv(); },
     'go-clock': () => scrollToSection('.clock-panel'),
     'go-history': () => scrollToSection('.history-panel'),
+    'view-paid': () => { historyFilter = 'paid'; renderHistory(); scrollToSection('.history-panel'); },
     'open-menu': openSidebar,
     'share-report': shareReport,
     'reset-columns': resetColumns,

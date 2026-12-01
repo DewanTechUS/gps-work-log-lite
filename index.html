@@ -122,7 +122,7 @@
       <footer class="app-footer sidebar-foot">
         <img src="assets/app-logo.png" alt="" width="24" height="24" />
         <div>
-          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.6</span></span></span>
+          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.7</span></span></span>
           <span>© <span id="footerYear">2026</span> Dewan Mahmud</span>
         </div>
       </footer>
@@ -217,7 +217,10 @@
             <span class="pay-status-label">Payment status</span>
             <span id="payStatusText">—</span>
           </div>
-          <button id="recordPaymentBtn" class="btn ghost btn-sm" type="button" data-action="record-payment">Record payment</button>
+          <div class="pay-status-actions">
+            <button id="paidShiftsBtn" class="btn ghost btn-sm" type="button" data-action="view-paid" hidden>Paid shifts</button>
+            <button id="recordPaymentBtn" class="btn ghost btn-sm" type="button" data-action="record-payment">Record payment</button>
+          </div>
         </div>
       </section>
 
@@ -230,6 +233,7 @@
             <button type="button" role="tab" data-history-filter="auto" aria-selected="false">Punch</button>
             <button type="button" role="tab" data-history-filter="manual" aria-selected="false">Manual</button>
             <button type="button" role="tab" data-history-filter="unpaid" aria-selected="false">Not paid</button>
+            <button type="button" role="tab" data-history-filter="paid" aria-selected="false">Paid</button>
           </div>
         </div>
         <p id="historySummary" class="history-summary">—</p>
