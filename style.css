@@ -553,24 +553,34 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 
 /* ---------- Phone ---------- */
 @media (max-width: 719px) {
-  .content { gap: 12px; padding: 12px calc(12px + var(--safe-right)) calc(84px + var(--safe-bottom)) calc(12px + var(--safe-left)); }
+  .content { gap: 12px; padding: 12px calc(12px + var(--safe-right)) calc(70px + var(--safe-bottom)) calc(12px + var(--safe-left)); }
   .topbar .menu-btn { display: none; }
   .tabbar {
     position: fixed; z-index: 40; left: 0; right: 0; bottom: 0;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
-    padding: 6px calc(8px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(8px + var(--safe-left));
-    background: rgba(255, 255, 255, .97); border-top: 1px solid var(--line);
-    -webkit-backdrop-filter: saturate(180%) blur(8px); backdrop-filter: saturate(180%) blur(8px);
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+    padding: 4px calc(8px + var(--safe-right)) calc(4px + var(--safe-bottom)) calc(8px + var(--safe-left));
+    background: rgba(255, 255, 255, .94); border-top: 1px solid var(--line-soft, #eef0f3);
+    -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px);
+    animation: tabbar-in .35s cubic-bezier(.2, .8, .2, 1) both;
   }
   .tab {
-    display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 50px; padding: 4px 0;
+    position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 44px; padding: 2px 0;
     border: 0; border-radius: var(--radius-sm); background: none; color: #6b7280;
-    font-size: 11.5px; font-weight: 600; cursor: pointer;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .01em; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; transition: color .2s ease, transform .15s ease;
   }
-  .tab .ic { width: 22px; height: 22px; }
+  .tab::before {
+    content: ""; position: absolute; top: 2px; left: 50%; width: 46px; height: 24px; margin-left: -23px;
+    border-radius: 999px; background: var(--green-soft); opacity: 0; transform: scaleX(.5);
+    transition: opacity .2s ease, transform .25s cubic-bezier(.2, .8, .2, 1);
+  }
+  .tab .ic { position: relative; width: 20px; height: 20px; transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+  .tab span { position: relative; }
   .tab.active { color: var(--green); }
-  .tab:active { background: #f3f4f6; }
-  .toast { bottom: calc(80px + var(--safe-bottom)); }
+  .tab.active::before { opacity: 1; transform: none; }
+  .tab.active .ic { transform: scale(1.06); }
+  .tab:active { transform: scale(.94); }
+  .toast { bottom: calc(66px + var(--safe-bottom)); }
   .shift-facts dd { font-size: 14px; }
   .panel { padding: 16px; }
   .live-timer { font-size: 44px; }
@@ -614,6 +624,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   .stat + .stat { border-top: 1px solid var(--line-soft); margin-top: 12px; }
   .punch-grid { grid-template-columns: 1fr; }
 }
+
+@keyframes tabbar-in { from { transform: translateY(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes nav-items-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.nav-group[open] > .nav-items { animation: nav-items-in .2s ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

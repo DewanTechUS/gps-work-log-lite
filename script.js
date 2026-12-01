@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.5';
+  const APP_VERSION = '2.4.6';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
