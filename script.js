@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.3.0';
+  const APP_VERSION = '2.4.0';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -25,7 +25,8 @@
     customEnd: 'worklog.reportCustomEnd.v1',
     payOptions: 'worklog.payOptions.v1',
     logo: 'worklog.reportLogo.v1',
-    noticeSeen: 'worklog.backupNoticeSeen.v1'
+    noticeSeen: 'worklog.backupNoticeSeen.v1',
+    payments: 'worklog.payments.v1'
   };
   const PERIOD_TYPES = ['weekly', 'biweekly', 'monthly', 'all', 'custom'];
   const DAY_MS = 86400000;
@@ -74,6 +75,7 @@
   let pay = loadPay();
   let range = loadRange();
   let logo = loadLogo();
+  let payments = loadPayments();
 
   let historyFilter = 'all';
   const openCards = new Set();
@@ -171,6 +173,21 @@
     write(KEYS.customEnd, range.end || '');
   }
   function saveLogo() { write(KEYS.logo, logo); }
+
+  /* ---------- Payments (did the worker get paid?) ----------
+     A payment = { id, date: 'YYYY-MM-DD', amount, note, createdAt, shifts: ['auto:<id>', 'manual:<id>'] }.
+     Each covered shift record gets  payment: { id, paidOn }  so history, reports and CSV can show it. */
+  function loadPayments() {
+    const list = readJSON(KEYS.payments, []);
+    return Array.isArray(list) ? list.filter(p => p && p.id && Array.isArray(p.shifts)) : [];
+  }
+  function savePayments() { write(KEYS.payments, payments); }
+  function recordByKey(key) {
+    const [kind, ...rest] = String(key).split(':');
+    const id = rest.join(':');
+    return kind === 'manual' ? manual.shifts.find(m => m.id === id) : shifts.find(s => s.id === id);
+  }
+  function paymentFor(rec) { return rec && rec.payment ? payments.find(p => p.id === rec.payment.id) || null : null; }
 
   function getActive() { return shifts.find(s => s.timeIn && !s.timeOut) || null; }
 
@@ -393,7 +410,8 @@
       inLoc: s.punchInLocation || null, outLoc: s.punchOutLocation || null,
       gps: gpsIssues(s), edits: Array.isArray(s.editHistory) ? s.editHistory : [],
       away: (s.awayEvents || []).filter(e => e && !(e.systemCreated || e.systemGenerated)),
-      notes: '', employee: profile.employeeName
+      notes: '', employee: profile.employeeName,
+      paidOn: s.payment && s.payment.paidOn ? s.payment.paidOn : null
     };
   }
   function manualEntry(m) {
@@ -407,7 +425,8 @@
       paidMs: grossMs - unpaidBreakMs, workingMs: grossMs - unpaidBreakMs,
       inLoc: m.manualPunchInLocation || null, outLoc: null,
       gps: [], edits: Array.isArray(m.edits) ? m.edits : [], away: [],
-      notes: multiline(m.notes), employee: str(m.employee) || profile.employeeName
+      notes: multiline(m.notes), employee: str(m.employee) || profile.employeeName,
+      paidOn: m.payment && m.payment.paidOn ? m.payment.paidOn : null
     };
   }
   function allEntries(nowMs = Date.now()) {
@@ -456,7 +475,11 @@
       autoCount: counted.filter(e => e.kind === 'auto').length,
       manualCount: counted.filter(e => e.kind === 'manual').length,
       excludedCount: entries.filter(e => e.excluded && !e.active).length,
-      activeCount: entries.filter(e => e.active).length
+      activeCount: entries.filter(e => e.active).length,
+      paidAmount: cents(counted.filter(e => e.paidOn).reduce((a, e) => a + e.pay, 0)),
+      unpaidAmount: cents(counted.filter(e => !e.paidOn).reduce((a, e) => a + e.pay, 0)),
+      paidCount: counted.filter(e => e.paidOn).length,
+      unpaidCount: counted.filter(e => !e.paidOn).length
     };
   }
   function todayMs() {
@@ -894,7 +917,13 @@
       if (panel) panel.dataset.state = onBreak ? 'break' : 'on';
       $('liveCounterLabel').textContent = onBreak ? 'On break' : 'Working';
       $('liveCounterTime').textContent = fmtTimer(e.workingMs);
-      $('liveBreakTime').textContent = `Since ${fmtTime(active.timeIn)}${e.breakMs ? ` · Break ${fmtTimer(e.breakMs)}` : ''}`;
+      $('liveBreakTime').textContent = onBreak
+        ? 'Break time is not counted. Tap End Break when you are back.'
+        : 'Time worked on this shift. Breaks are not counted.';
+      $('shiftFacts').hidden = false;
+      $('factStarted').textContent = fmtTime(active.timeIn);
+      $('factBreak').textContent = e.breakMs ? fmtTimer(e.breakMs) : 'None yet';
+      $('factEarned').textContent = pay.hourlyRate > 0 ? '~' + money(cents(e.workingMs / HOUR_MS * pay.hourlyRate)) : 'Set your rate';
       $('activeBreakTime').textContent = fmtDur(e.breakMs);
       document.querySelectorAll('[data-live-working]').forEach(el => { el.textContent = fmtDur(e.workingMs); });
     } else {
@@ -902,7 +931,8 @@
       if (panel) panel.dataset.state = 'off';
       $('liveCounterLabel').textContent = 'Off the clock';
       $('liveCounterTime').textContent = '0:00:00';
-      $('liveBreakTime').textContent = 'Punch in to start tracking your shift.';
+      $('liveBreakTime').textContent = 'Punch in when you start work. Your time, breaks and pay are tracked for you.';
+      $('shiftFacts').hidden = true;
     }
     $('statToday').textContent = fmtDur(todayMs());
   }
@@ -932,6 +962,15 @@
     if (sum.bonus) adj.push(`+${money(sum.bonus)} bonus`);
     if (sum.deductions) adj.push(`−${money(sum.deductions)} deductions`);
     $('statAdjustments').textContent = adj.length ? adj.join(' · ') : 'Wages + tips, bonus, deductions';
+    const ps = $('payStatusText'), btn = $('recordPaymentBtn');
+    if (!sum.counted.length) {
+      ps.innerHTML = 'No completed shifts in this period yet.';
+    } else if (!sum.unpaidCount) {
+      ps.innerHTML = `<span class="paid-text">All paid</span> · ${money(sum.paidAmount)} for ${sum.paidCount} shift${sum.paidCount === 1 ? '' : 's'}`;
+    } else {
+      ps.innerHTML = `<span class="owed-text">${money(sum.unpaidAmount)} not paid yet</span> (${sum.unpaidCount} shift${sum.unpaidCount === 1 ? '' : 's'})${sum.paidCount ? ` · ${money(sum.paidAmount)} paid` : ''}`;
+    }
+    btn.disabled = !sum.unpaidCount;
     renderLive();
   }
 
@@ -942,6 +981,7 @@
     if (e.excluded) p.push('<span class="pill excluded">Excluded</span>');
     if (e.gps.length) p.push('<span class="pill gps">GPS issue</span>');
     if (e.edits.length) p.push(`<span class="pill edited">Edited${e.edits.length > 1 ? ' ×' + e.edits.length : ''}</span>`);
+    if (!e.active && !e.excluded) p.push(e.paidOn ? '<span class="pill paid">Paid</span>' : '<span class="pill unpaid">Not paid</span>');
     return p.join('');
   }
   function locHtml(loc, emptyText) {
@@ -953,7 +993,8 @@
 
   function renderHistory() {
     const sum = summarize(getPeriod());
-    const list = sum.entries.filter(e => historyFilter === 'all' || e.kind === historyFilter);
+    const list = sum.entries.filter(e => historyFilter === 'all' || e.kind === historyFilter
+      || (historyFilter === 'unpaid' && !e.active && !e.excluded && !e.paidOn));
     const summary = $('historySummary');
     const countedHere = list.filter(e => !e.active && !e.excluded);
     const hrs = countedHere.reduce((s, e) => s + e.paidMs, 0);
@@ -978,15 +1019,20 @@
         rows.push(['Entered at', locHtml(e.inLoc, 'No location captured')]);
       }
       if (!e.active) {
-        rows.push(['On clock', fmtDur(e.grossMs)]);
-        if (e.breakMs || e.unpaidBreakMs) {
-          const bits = [];
-          if (e.breakMs && e.kind === 'auto') bits.push(`${fmtDur(e.breakMs)} recorded`);
-          if (e.paidBreakMs) bits.push(`${fmtDur(e.paidBreakMs)} paid`);
-          if (e.unpaidBreakMs) bits.push(`${fmtDur(e.unpaidBreakMs)} unpaid${e.autoDeducted ? ' (automatic)' : ''}`);
-          rows.push(['Breaks', bits.join(' · ')]);
+        // Plain-language calculation so users can check every shift themselves.
+        rows.push(['Time', `${fmtDur(e.grossMs)} on the clock${e.unpaidBreakMs ? ` − ${fmtDur(e.unpaidBreakMs)} unpaid break${e.autoDeducted ? ' (automatic)' : ''}` : ''} = <b>${fmtDur(e.paidMs)} paid</b>`]);
+        if (e.breakMs && e.kind === 'auto') {
+          rows.push(['Breaks', `${fmtDur(e.breakMs)} taken${e.paidBreakMs ? ` · ${fmtDur(e.paidBreakMs)} paid` : ''}${e.unpaidBreakMs ? ` · ${fmtDur(e.unpaidBreakMs)} unpaid` : ''}`]);
         }
-        rows.push(['Paid', `${fmtDur(e.paidMs)}${e.overtimeHours > 0 ? ` · incl. ${fmtHours(e.overtimeHours)} h overtime` : ''}${e.excluded ? ' · <b>excluded from totals</b>' : ''}`]);
+        if (e.excluded) {
+          rows.push(['Pay', `Excluded from totals (would be ${money(e.potentialPay)})`]);
+        } else if (pay.hourlyRate > 0) {
+          rows.push(['Pay', e.overtimeHours > 0
+            ? `${fmtDur(e.regularHours * HOUR_MS)} × ${money(pay.hourlyRate)}/h + ${fmtDur(e.overtimeHours * HOUR_MS)} overtime × ${money(cents(pay.hourlyRate * pay.overtimeMultiplier))}/h = <b>${money(e.pay)}</b>`
+            : `${fmtDur(e.paidMs)} × ${money(pay.hourlyRate)}/h = <b>${money(e.pay)}</b>`]);
+        } else {
+          rows.push(['Pay', 'Set your hourly rate in Pay Setup to see pay.']);
+        }
       } else if (e.breakMs) {
         rows.push(['Breaks', fmtDur(e.breakMs)]);
       }
@@ -996,6 +1042,12 @@
       });
       e.away.forEach(a => rows.push(['Away', `${escapeHtml(a.reason || 'Reason')}${a.note ? ' — ' + escapeHtml(a.note) : ''}${a.distanceMeters ? ` (${Number(a.distanceMeters).toLocaleString()} m)` : ''}`]));
       if (e.notes) rows.push(['Notes', escapeHtml(e.notes)]);
+      if (!e.active && !e.excluded) {
+        const pmt = paymentFor(e.src);
+        rows.push(['Payment', e.paidOn
+          ? `<span class="paid-text">Paid on ${escapeHtml(fmtDate(e.paidOn + 'T12:00'))}</span>${pmt && pmt.amount ? ` · ${money(pmt.amount)} received${pmt.shifts.length > 1 ? ` for ${pmt.shifts.length} shifts` : ''}` : ''}${pmt && pmt.note ? ` · ${escapeHtml(pmt.note)}` : ''}`
+          : '<span class="owed-text">Not paid yet</span>']);
+      }
       if (e.edits.length) {
         const last = e.kind === 'auto' ? e.edits[0] : e.edits[e.edits.length - 1];
         const reason = e.kind === 'auto' ? last.note : last.reason;
@@ -1011,6 +1063,9 @@
           ${rows.map(([k, v]) => `<div class="detail-row"><b>${k}</b><span>${v}</span></div>`).join('')}
           <div class="detail-actions">
             <button class="btn ghost btn-sm" type="button" data-action="${e.kind === 'auto' ? 'edit-shift' : 'edit-manual'}" data-id="${escapeHtml(e.id)}">Edit</button>
+            ${e.active || e.excluded ? '' : (e.paidOn
+              ? `<button class="btn ghost btn-sm" type="button" data-action="unmark-paid" data-key="${escapeHtml(key)}">Mark as not paid</button>`
+              : `<button class="btn primary btn-sm" type="button" data-action="mark-paid" data-key="${escapeHtml(key)}">Mark as paid</button>`)}
           </div>
         </div>
       </details>`;
@@ -1085,6 +1140,22 @@
   /* =========================================================
      Manual shifts (new + edit)
      ========================================================= */
+  /** Day + start time + end time → exact start/end. An end time earlier than the start time means the shift ends the next day. */
+  function manualTimes() {
+    const date = $('manualDate').value, st = ($('manualStartTime').value || '').slice(0, 5), et = ($('manualEndTime').value || '').slice(0, 5);
+    if (!parseDateInput(date) || !/^\d{2}:\d{2}$/.test(st) || !/^\d{2}:\d{2}$/.test(et)) return null;
+    const overnight = et < st;
+    const endDate = overnight ? toDateInput(addDays(parseDateInput(date), 1)) : date;
+    const startLocal = `${date}T${st}`, endLocal = `${endDate}T${et}`;
+    return { startLocal, endLocal, start: fromLocalInput(startLocal), end: fromLocalInput(endLocal), overnight };
+  }
+  function setManualTimes(startIso, endIso) {
+    const s = toLocalInput(startIso), e = toLocalInput(endIso);
+    $('manualDate').value = s.slice(0, 10);
+    $('manualStartTime').value = s.slice(11, 16);
+    $('manualEndTime').value = e.slice(11, 16);
+  }
+
   function openManual(id) {
     const m = id ? manual.shifts.find(x => x.id === id) : null;
     if (id && !m) { toast('Manual shift not found.', 'error'); return; }
@@ -1092,14 +1163,13 @@
     $('manualTitle').textContent = m ? 'Edit Manual Shift' : 'New Manual Shift';
     $('manualEmployee').value = m ? str(m.employee) : profile.employeeName;
     if (m) {
-      $('manualStart').value = toLocalInput(m.startTime);
-      $('manualEnd').value = toLocalInput(m.endTime);
+      setManualTimes(m.startTime, m.endTime);
     } else {
-      const end = new Date(); end.setSeconds(0, 0);
-      const start = new Date(end.getTime() - 8 * HOUR_MS);
-      $('manualStart').value = toLocalInput(start.toISOString());
-      $('manualEnd').value = toLocalInput(end.toISOString());
+      // Sensible default: an 8-hour shift ending now (rounded to 5 minutes).
+      const end = new Date(); end.setSeconds(0, 0); end.setMinutes(end.getMinutes() - (end.getMinutes() % 5));
+      setManualTimes(new Date(end.getTime() - 8 * HOUR_MS).toISOString(), end.toISOString());
     }
+    $('manualModal').querySelector('.more-options').open = !!m && (isExcluded(m) || str(m.employee) !== profile.employeeName);
     $('manualBreak').value = m ? String(clampNum(m.unpaidBreakMinutes, 0, 1440, 0)) : String(pay.unpaidBreakMinutes || 0);
     $('manualNotes').value = m ? multiline(m.notes) : '';
     $('manualExclude').checked = m ? isExcluded(m) : false;
@@ -1108,17 +1178,23 @@
     $('manualDeleteBtn').hidden = !m;
     updateManualDuration();
     renderManualLocation();
-    openModal('manualModal', '#manualStart');
+    openModal('manualModal', '#manualStartTime');
     if (!m) captureManualLocation(true);
   }
   function updateManualDuration() {
-    const s = fromLocalInput($('manualStart').value), e = fromLocalInput($('manualEnd').value);
-    const out = $('manualDuration');
-    if (!s || !e) { out.textContent = '—'; return; }
-    const gross = new Date(e) - new Date(s);
-    if (gross <= 0) { out.textContent = 'End must be after start'; return; }
-    const brk = Math.min(gross, clampNum($('manualBreak').value, 0, 1440, 0) * 60000);
-    out.textContent = `${fmtDur(gross - brk)} paid${brk ? ` (${fmtDur(gross)} − ${fmtDur(brk)} break)` : ''}`;
+    const t = manualTimes();
+    const out = $('manualDuration'), span = $('manualSpan');
+    const brkMin = clampNum($('manualBreak').value, 0, 1440, 0);
+    document.querySelectorAll('[data-manual-break]').forEach(c => c.classList.toggle('active', Number(c.dataset.manualBreak) === brkMin));
+    const today = toDateInput(new Date()), yesterday = toDateInput(addDays(new Date(), -1));
+    document.querySelectorAll('[data-manual-day]').forEach(c => c.classList.toggle('active', $('manualDate').value === (c.dataset.manualDay === '0' ? today : yesterday)));
+    if (!t) { out.textContent = '—'; span.textContent = 'Choose the day and times.'; return; }
+    const gross = new Date(t.end) - new Date(t.start);
+    if (gross <= 0) { out.textContent = '—'; span.textContent = 'End time must be different from start time.'; return; }
+    const brk = Math.min(gross, brkMin * 60000);
+    out.textContent = fmtDur(gross - brk);
+    const rate = pay.hourlyRate > 0 ? ` · about ${money(cents((gross - brk) / HOUR_MS * pay.hourlyRate))}` : '';
+    span.textContent = `${fmtTime(t.start)} – ${fmtTime(t.end)}${t.overnight ? ' (ends next day)' : ''}${brk ? ` · ${fmtDur(brk)} break` : ''}${rate}`;
   }
   function renderManualLocation() {
     const box = $('manualLocationStatus');
@@ -1147,16 +1223,16 @@
   function saveManual() {
     const employee = str($('manualEmployee').value).slice(0, 120) || profile.employeeName || 'Employee';
     const original = manualEdit.id ? manual.shifts.find(x => x.id === manualEdit.id) : null;
-    const startVal = $('manualStart').value, endVal = $('manualEnd').value;
-    // Inputs are minute-precision: keep the exact original timestamp when a field was not changed.
-    const start = original && startVal === toLocalInput(original.startTime) ? original.startTime : fromLocalInput(startVal);
-    const end = original && endVal === toLocalInput(original.endTime) ? original.endTime : fromLocalInput(endVal);
+    const times = manualTimes();
+    // Inputs are minute-precision: keep the exact original timestamp when a value was not changed.
+    const start = !times ? null : (original && times.startLocal === toLocalInput(original.startTime) ? original.startTime : times.start);
+    const end = !times ? null : (original && times.endLocal === toLocalInput(original.endTime) ? original.endTime : times.end);
     const brk = Math.round(clampNum($('manualBreak').value, 0, 1440, 0));
     const notes = multiline($('manualNotes').value).slice(0, 1000);
     const excl = $('manualExclude').checked;
-    if (!start || !end) return showMessage('Enter both a start and an end time.', 'Check the times');
+    if (!start || !end) return showMessage('Choose the day, the start time and the end time.', 'Check the times');
     const gross = new Date(end) - new Date(start);
-    if (gross <= 0) return showMessage('End time must be after start time.', 'Check the times');
+    if (gross <= 0) return showMessage('The end time must be different from the start time.', 'Check the times');
     if (gross > 24 * HOUR_MS) return showMessage('A single shift cannot be longer than 24 hours. Split it into separate shifts.', 'Check the times');
     if (brk * 60000 >= gross) return showMessage('The unpaid break must be shorter than the shift.', 'Check the break');
     if ((!original || end !== original.endTime) && new Date(end).getTime() > Date.now() + 5 * 60000) return showMessage('Manual shifts cannot end in the future.', 'Check the times');
@@ -1381,12 +1457,35 @@
     e.away.forEach(a => n.push(`<span class="r-note">Away: ${escapeHtml(a.reason || '')}${a.note ? ' — ' + escapeHtml(a.note) : ''}</span>`));
     if (e.notes) n.push(`<span class="r-note">${escapeHtml(e.notes)}</span>`);
     if (e.edits.length) n.push(`<span class="r-note">Edited ${e.edits.length}× (see edit history)</span>`);
+    if (!e.excluded) n.push(e.paidOn ? `<span class="r-pill paid">Paid ${escapeHtml(fmtDate(e.paidOn + 'T12:00'))}</span>` : '<span class="r-pill unpaid">Not paid</span>');
     return n.join(' ') || '—';
   }
   function reportLoc(label, loc, emptyText) {
     if (!loc) return `<span class="r-loc"><b>${label}</b>${escapeHtml(emptyText)}</span>`;
     const url = mapUrl(loc);
     return `<span class="r-loc"><b>${label}</b>${escapeHtml(locText(loc))}${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">Map</a>` : ''}</span>`;
+  }
+
+  /** Edit-history lines for a report (punch and manual shifts), oldest first. */
+  function collectEdits(rows) {
+    const edits = [];
+    rows.forEach(e => {
+      if (e.kind === 'auto') {
+        e.edits.forEach(ed => edits.push({
+          when: ed.editedAt, shift: fmtDate(e.start), type: 'Punch',
+          change: `${fmtDateTime(ed.originalTimeIn)} – ${ed.originalTimeOut ? fmtDateTime(ed.originalTimeOut) : 'running'}${ed.newTimeIn ? ` → ${fmtDateTime(ed.newTimeIn)} – ${ed.newTimeOut ? fmtDateTime(ed.newTimeOut) : 'running'}` : ''}${ed.originalExcluded !== ed.newExcluded && ed.newExcluded != null ? (ed.newExcluded ? ' · excluded' : ' · included') : ''}`,
+          reason: ed.note || 'Time adjusted'
+        }));
+      } else {
+        e.edits.forEach(ed => edits.push({
+          when: ed.editedAt, shift: fmtDate(e.start), type: 'Manual',
+          change: `${fmtDateTime(ed.originalStartTime)} – ${fmtDateTime(ed.originalEndTime)} → ${fmtDateTime(ed.editedStartTime)} – ${fmtDateTime(ed.editedEndTime)}${ed.originalExcluded !== ed.editedExcluded && ed.editedExcluded != null ? (ed.editedExcluded ? ' · excluded' : ' · included') : ''}`,
+          reason: ed.reason || 'No reason provided'
+        }));
+      }
+    });
+    edits.sort((a, b) => new Date(a.when) - new Date(b.when));
+    return edits;
   }
 
   function buildReportHtml(sum, logoUrl, footerLogoUrl) {
@@ -1415,23 +1514,7 @@
       </tr>`;
     }).join('') || `<tr><td class="r-empty" colspan="${REPORT_COLUMNS.length}">No completed shifts in this period.</td></tr>`;
 
-    const edits = [];
-    rows.forEach(e => {
-      if (e.kind === 'auto') {
-        e.edits.forEach(ed => edits.push({
-          when: ed.editedAt, shift: fmtDate(e.start), type: 'Punch',
-          change: `${fmtDateTime(ed.originalTimeIn)} – ${ed.originalTimeOut ? fmtDateTime(ed.originalTimeOut) : 'running'}${ed.newTimeIn ? ` → ${fmtDateTime(ed.newTimeIn)} – ${ed.newTimeOut ? fmtDateTime(ed.newTimeOut) : 'running'}` : ''}${ed.originalExcluded !== ed.newExcluded && ed.newExcluded != null ? (ed.newExcluded ? ' · excluded' : ' · included') : ''}`,
-          reason: ed.note || 'Time adjusted'
-        }));
-      } else {
-        e.edits.forEach(ed => edits.push({
-          when: ed.editedAt, shift: fmtDate(e.start), type: 'Manual',
-          change: `${fmtDateTime(ed.originalStartTime)} – ${fmtDateTime(ed.originalEndTime)} → ${fmtDateTime(ed.editedStartTime)} – ${fmtDateTime(ed.editedEndTime)}${ed.originalExcluded !== ed.editedExcluded && ed.editedExcluded != null ? (ed.editedExcluded ? ' · excluded' : ' · included') : ''}`,
-          reason: ed.reason || 'No reason provided'
-        }));
-      }
-    });
-    edits.sort((a, b) => new Date(a.when) - new Date(b.when));
+    const edits = collectEdits(rows);
 
     const running = sum.entries.filter(e => e.active);
     const meta = [
@@ -1456,7 +1539,7 @@
           <div><span>Estimated wages</span><strong>${money(sum.wages)}</strong></div>
           <div><span>Tips</span><strong>${money(sum.tips)}</strong></div>
           <div><span>Extra pay / bonus</span><strong>${money(sum.bonus)}</strong></div>
-          <div><span>Deductions</span><strong>−${money(sum.deductions)}</strong></div>
+          <div><span>Deductions</span><strong>${sum.deductions ? '−' : ''}${money(sum.deductions)}</strong></div>
           <div class="r-total"><span>Estimated total</span><strong>${money(sum.total)}</strong></div>
           <div><span>Time on the clock</span><strong>${fmtDur(sum.grossMs)}</strong></div>
         </div>
@@ -1478,6 +1561,7 @@
         <div class="r-tile"><span>Paid hours</span><strong>${fmtHours(sum.paidMs / HOUR_MS)}</strong><small>${fmtDur(sum.paidMs)}</small></div>
         <div class="r-tile"><span>Shifts counted</span><strong>${sum.counted.length}</strong><small>${sum.autoCount} punch · ${sum.manualCount} manual${sum.excludedCount ? ` · ${sum.excludedCount} excluded` : ''}</small></div>
         <div class="r-tile"><span>Estimated wages</span><strong>${money(sum.wages)}</strong><small>${sum.overtimeHours > 0 ? `incl. ${fmtHours(sum.overtimeHours)} h overtime` : 'No overtime'}</small></div>
+        <div class="r-tile ${sum.unpaidCount ? 'owed' : ''}"><span>Payment status</span><strong>${sum.counted.length && !sum.unpaidCount ? 'All paid' : money(sum.unpaidAmount) + ' owed'}</strong><small>${money(sum.paidAmount)} paid · ${sum.unpaidCount} shift${sum.unpaidCount === 1 ? '' : 's'} not paid</small></div>
         <div class="r-tile accent"><span>Estimated total</span><strong>${money(sum.total)}</strong><small>Wages + tips + bonus − deductions</small></div>
       </div>
 
@@ -1642,9 +1726,9 @@
   async function shareReport() {
     const text = summaryText();
     try {
-      const r = await standaloneReportHtml();
-      if (IOS_APP) { nativePost({ action: 'share', text, name: r.fileName, mime: 'text/html', content: r.html }); return; }
-      const file = typeof File === 'function' ? new File([r.html], r.fileName, { type: 'text/html' }) : null;
+      const r = await buildReportPdf();
+      if (IOS_APP) { nativePost({ action: 'share', text, name: r.fileName, mime: 'application/pdf', content: bytesToBase64(r.bytes), encoding: 'base64' }); return; }
+      const file = typeof File === 'function' ? new File([r.bytes], r.fileName, { type: 'application/pdf' }) : null;
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ title: r.title, text, files: [file] });
         return;
@@ -1654,6 +1738,352 @@
       if (err && err.name === 'AbortError') return;
     }
     await copyText(text, 'Report summary copied');
+  }
+
+
+  /* =========================================================
+     PDF export: a real PDF file built inside the app (vector text, no libraries).
+     Works offline and identically on Android, iPhone/iPad and desktop.
+     Letter landscape; one month (up to ~31 shifts) fits on one page; longer ranges
+     continue with a repeated table header and "Page X of Y".
+     ========================================================= */
+  const PDF = { W: 792, H: 612, M: 28 };
+  // Helvetica / Helvetica-Bold advance widths (1/1000 em) for ASCII 32–126 (standard AFM metrics).
+  const HELV_W = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+  const HELV_B_W = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+  const WIN_ANSI = { '\u2013': 0x96, '\u2014': 0x97, '\u2022': 0x95, '\u2026': 0x85, '\u2018': 0x91, '\u2019': 0x92, '\u201C': 0x93, '\u201D': 0x94, '\u20AC': 0x80, '\u00A0': 0x20, '\u2212': 0x2D };
+  function pdfCodes(text) {
+    const out = [];
+    for (const ch of String(text == null ? '' : text)) {
+      if (WIN_ANSI[ch] != null) { out.push(WIN_ANSI[ch]); continue; }
+      if (ch === '\u2192') { out.push(0x2D, 0x3E); continue; }
+      const c = ch.codePointAt(0);
+      out.push(c >= 32 && c < 256 && !(c >= 127 && c < 160) ? c : 0x3F);
+    }
+    return out;
+  }
+  function pdfCodeWidth(c, bold) {
+    if (c >= 32 && c <= 126) return (bold ? HELV_B_W : HELV_W)[c - 32];
+    if (c === 0x97 || c === 0x85) return 1000;
+    if (c === 0x95) return 350;
+    if (c === 0xB7 || c === 0x91 || c === 0x92) return 278;
+    return 556;
+  }
+  function pdfWidth(codes, size, bold) { let w = 0; for (const c of codes) w += pdfCodeWidth(c, bold); return w * size / 1000; }
+  function pdfFit(text, maxW, size, bold) {
+    const codes = pdfCodes(text);
+    if (pdfWidth(codes, size, bold) <= maxW) return codes;
+    const ell = pdfCodeWidth(0x85, bold) * size / 1000;
+    while (codes.length && pdfWidth(codes, size, bold) + ell > maxW) codes.pop();
+    while (codes.length && codes[codes.length - 1] === 0x20) codes.pop();
+    return codes.concat(0x85);
+  }
+  function pdfStr(codes) {
+    let out = '(';
+    for (const c of codes) out += (c === 0x28 || c === 0x29 || c === 0x5C) ? '\\' + String.fromCharCode(c) : String.fromCharCode(c);
+    return out + ')';
+  }
+  function pdfRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => (v / 255).toFixed(3)).join(' ');
+  }
+  const pdfNum = v => String(Math.round(v * 100) / 100);
+
+  class PdfPage {
+    constructor() { this.ops = []; }
+    rect(x, top, w, h, fill, stroke) {
+      const y = PDF.H - top - h;
+      if (fill) this.ops.push(`${pdfRgb(fill)} rg ${pdfNum(x)} ${pdfNum(y)} ${pdfNum(w)} ${pdfNum(h)} re f`);
+      if (stroke) this.ops.push(`0.6 w ${pdfRgb(stroke)} RG ${pdfNum(x)} ${pdfNum(y)} ${pdfNum(w)} ${pdfNum(h)} re S`);
+    }
+    line(x1, top1, x2, top2, width, color) {
+      this.ops.push(`${pdfNum(width)} w ${pdfRgb(color)} RG ${pdfNum(x1)} ${pdfNum(PDF.H - top1)} m ${pdfNum(x2)} ${pdfNum(PDF.H - top2)} l S`);
+    }
+    text(text, x, top, size, opt = {}) {
+      const bold = !!opt.bold;
+      const codes = opt.maxW ? pdfFit(text, opt.maxW, size, bold) : pdfCodes(text);
+      const w = pdfWidth(codes, size, bold);
+      const tx = opt.align === 'right' ? x - w : opt.align === 'center' ? x - w / 2 : x;
+      const y = PDF.H - top - size * 0.78;
+      const color = pdfRgb(opt.color || '#111827');
+      this.ops.push(`BT /${bold ? 'F2' : 'F1'} ${pdfNum(size)} Tf ${color} rg ${pdfNum(tx)} ${pdfNum(y)} Td ${pdfStr(codes)} Tj ET`);
+      if (opt.strike) this.ops.push(`0.5 w ${color} RG ${pdfNum(tx)} ${pdfNum(y + size * 0.3)} m ${pdfNum(tx + w)} ${pdfNum(y + size * 0.3)} l S`);
+      return w;
+    }
+    image(x, top, w, h) {
+      this.ops.push(`q ${pdfNum(w)} 0 0 ${pdfNum(h)} ${pdfNum(x)} ${pdfNum(PDF.H - top - h)} cm /Im1 Do Q`);
+    }
+  }
+
+  function latin1Bytes(str) {
+    const b = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i++) b[i] = str.charCodeAt(i) & 255;
+    return b;
+  }
+  function pdfAssemble(pages, jpeg) {
+    const chunks = [];
+    const offsets = [];
+    let length = 0;
+    const push = data => { const bytes = typeof data === 'string' ? latin1Bytes(data) : data; chunks.push(bytes); length += bytes.length; };
+    const firstPage = jpeg ? 6 : 5;
+    const objCount = firstPage - 1 + pages.length * 2;
+    const pageIds = pages.map((_, i) => firstPage + i * 2);
+    const obj = (id, body) => { offsets[id] = length; push(`${id} 0 obj\n`); body(); push('\nendobj\n'); };
+    push('%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n');
+    obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+    obj(2, () => push(`<< /Type /Pages /Kids [${pageIds.map(i => `${i} 0 R`).join(' ')}] /Count ${pages.length} >>`));
+    obj(3, () => push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'));
+    obj(4, () => push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'));
+    if (jpeg) {
+      obj(5, () => {
+        push(`<< /Type /XObject /Subtype /Image /Width ${jpeg.w} /Height ${jpeg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.bytes.length} >>\nstream\n`);
+        push(jpeg.bytes);
+        push('\nendstream');
+      });
+    }
+    pages.forEach((page, i) => {
+      const pid = pageIds[i];
+      const resources = `/Font << /F1 3 0 R /F2 4 0 R >>${jpeg ? ' /XObject << /Im1 5 0 R >>' : ''}`;
+      obj(pid, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.W} ${PDF.H}] /Resources << ${resources} >> /Contents ${pid + 1} 0 R >>`));
+      const stream = latin1Bytes(page.ops.join('\n'));
+      obj(pid + 1, () => { push(`<< /Length ${stream.length} >>\nstream\n`); push(stream); push('\nendstream'); });
+    });
+    const xref = length;
+    let table = `xref\n0 ${objCount + 1}\n0000000000 65535 f \n`;
+    for (let id = 1; id <= objCount; id++) table += `${String(offsets[id]).padStart(10, '0')} 00000 n \n`;
+    push(table);
+    push(`trailer\n<< /Size ${objCount + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    const out = new Uint8Array(length);
+    let pos = 0;
+    chunks.forEach(c => { out.set(c, pos); pos += c.length; });
+    return out;
+  }
+  /** The report logo as a white-background JPEG (PDF supports JPEG natively). Never fails: returns null. */
+  function pdfLogo() {
+    return new Promise(resolve => {
+      const timer = setTimeout(() => resolve(null), 4000);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const size = 160;
+          const canvas = document.createElement('canvas');
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+          const iw = img.naturalWidth || size, ih = img.naturalHeight || size;
+          const r = Math.min(size / iw, size / ih);
+          ctx.drawImage(img, (size - iw * r) / 2, (size - ih * r) / 2, iw * r, ih * r);
+          const bin = atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1]);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          clearTimeout(timer);
+          resolve({ bytes, w: size, h: size });
+        } catch { clearTimeout(timer); resolve(null); }
+      };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
+      img.src = logoSrc();
+    });
+  }
+  function pdfLocation(e) {
+    if (e.kind === 'manual') return `By ${e.employee || '—'} · ${e.inLoc ? locText(e.inLoc) : 'No location captured'}`;
+    const inIssue = e.gps.some(g => String(g.type || '').includes('punch_in'));
+    const outIssue = e.gps.some(g => String(g.type || '').includes('punch_out'));
+    const inText = e.inLoc ? locText(e.inLoc) : (inIssue ? 'No GPS' : '—');
+    const outText = e.outLoc ? locText(e.outLoc) : (outIssue ? 'No GPS' : '—');
+    return inText === outText ? `In/Out: ${inText}` : `In: ${inText} · Out: ${outText}`;
+  }
+  function pdfNotes(e) {
+    const n = [];
+    if (e.excluded) n.push(`Excluded (was ${money(e.potentialPay)})`);
+    e.gps.forEach(g => n.push(`GPS issue (${String(g.type || '').includes('punch_in') ? 'in' : 'out'})${g.userNote ? ': ' + g.userNote : ''}`));
+    if (e.overtimeHours > 0) n.push(`Incl. ${fmtHours(e.overtimeHours)} h overtime`);
+    if (e.autoDeducted) n.push('Automatic break');
+    e.away.forEach(a => n.push(`Away: ${a.reason || ''}${a.note ? ' - ' + a.note : ''}`));
+    if (e.notes) n.push(e.notes.replace(/\s+/g, ' '));
+    if (e.edits.length) n.push(`Edited ${e.edits.length}x`);
+    if (!e.excluded) n.push(e.paidOn ? `Paid ${fmtDate(e.paidOn + 'T12:00')}` : 'Not paid');
+    return n.join(' · ') || '—';
+  }
+  function reportFileBase(period) {
+    return `work-report_${toDateInput(period.start)}_to_${toDateInput(addDays(period.end, -1))}`;
+  }
+
+  async function buildReportPdf() {
+    const sum = summarize(getPeriod());
+    const p = sum.period;
+    const logoImg = await pdfLogo();
+    const M = PDF.M, CW = PDF.W - 2 * M, BOTTOM = PDF.H - M - 12;   // keep room for the page footer
+    const C = { text: '#111827', muted: '#6b7280', line: '#e5e7eb', soft: '#f6f7f9', head: '#111827', green: '#047857', greenSoft: '#ecf8f2', zebra: '#fafafa', faded: '#8b939f' };
+    const pages = [];
+    let page, y;
+    const newPage = continued => {
+      page = new PdfPage();
+      pages.push(page);
+      y = M;
+      if (continued) { page.text(`Work Report · ${p.text} (continued)`, M, y, 9, { bold: true }); y += 16; }
+    };
+    newPage(false);
+
+    // Header: logo, title, period, details
+    if (logoImg) page.image(M, y, 34, 34);
+    const tx = logoImg ? M + 44 : M;
+    page.text('Work Report', tx, y + 2, 16, { bold: true });
+    page.text(p.text, tx, y + 22, 9, { color: C.muted });
+    const meta = [['Employee', profile.employeeName || 'Not set'], ['Store', profile.storeName || '—'], ['Address', profile.storeAddress || 'Not set'], ['Period', p.label], ['Generated', fmtDateTime(new Date())]];
+    if (pay.showRateOnReport) meta.push(['Hourly rate', `${money(pay.hourlyRate)}/hr`]);
+    const colX = [M + CW * 0.46, M + CW * 0.73];
+    meta.forEach(([k, v], i) => {
+      const cx = colX[i % 2], cy = y + Math.floor(i / 2) * 11;
+      page.text(k, cx, cy, 7, { color: C.muted });
+      page.text(v, cx + 48, cy, 7.5, { bold: true, maxW: CW * 0.27 - 54 });
+    });
+    y += Math.max(36, Math.ceil(meta.length / 2) * 11 + 4);
+    page.line(M, y, M + CW, y, 1.4, C.head);
+    y += 8;
+
+    // Summary tiles
+    const tiles = [
+      ['PAID HOURS', fmtHours(sum.paidMs / HOUR_MS), fmtDur(sum.paidMs)],
+      ['SHIFTS COUNTED', String(sum.counted.length), `${sum.autoCount} punch · ${sum.manualCount} manual${sum.excludedCount ? ` · ${sum.excludedCount} excluded` : ''}`],
+      ['ESTIMATED WAGES', money(sum.wages), sum.overtimeHours > 0 ? `incl. ${fmtHours(sum.overtimeHours)} h overtime` : 'No overtime'],
+      ['PAYMENT STATUS', sum.counted.length && !sum.unpaidCount ? 'All paid' : money(sum.unpaidAmount) + ' owed', `${money(sum.paidAmount)} paid · ${sum.unpaidCount} not paid`],
+      ['ESTIMATED TOTAL', money(sum.total), 'Wages + tips + bonus − deductions']
+    ];
+    const tw = (CW - 4 * 8) / 5;
+    tiles.forEach(([label, value, note], i) => {
+      const x = M + i * (tw + 8), accent = i === 4;
+      page.rect(x, y, tw, 34, accent ? C.greenSoft : C.soft);
+      page.text(label, x + 8, y + 5, 6.5, { bold: true, color: C.muted });
+      page.text(value, x + 8, y + 13, 12.5, { bold: true, color: accent ? C.green : (i === 3 && sum.unpaidCount ? '#b45309' : C.text), maxW: tw - 16 });
+      page.text(note, x + 8, y + 26, 6.5, { color: C.muted, maxW: tw - 16 });
+    });
+    y += 34 + 8;
+
+    // Pay breakdown
+    if (pay.showPayBreakdownOnReport) {
+      page.text('Pay Breakdown', M, y, 8.5, { bold: true });
+      y += 13;
+      const cells = [
+        ['Regular hours', fmtHours(sum.regularHours)], ['Regular pay', money(sum.regularPay)],
+        ['Overtime hours', fmtHours(sum.overtimeHours)],
+        [`Overtime pay (${pay.overtimeMultiplier}×)`, money(sum.overtimePay)], ['Paid breaks', fmtDur(sum.paidBreakMs)], ['Unpaid breaks', fmtDur(sum.unpaidBreakMs)],
+        ['Estimated wages', money(sum.wages)], ['Tips', money(sum.tips)], ['Extra pay / bonus', money(sum.bonus)],
+        ['Deductions', (sum.deductions ? '−' : '') + money(sum.deductions)], ['Estimated total', money(sum.total)], ['Time on the clock', fmtDur(sum.grossMs)]
+      ];
+      const cw6 = CW / 6, ch = 12;
+      cells.forEach(([k, v], i) => {
+        const x = M + (i % 6) * cw6, cy = y + Math.floor(i / 6) * ch;
+        if (i === 10) page.rect(x, cy, cw6, ch, C.greenSoft);
+        page.rect(x, cy, cw6, ch, null, C.line);
+        const vw = page.text(v, x + cw6 - 5, cy + 3, 6.8, { bold: true, align: 'right', color: i === 10 ? C.green : C.text });
+        page.text(k, x + 5, cy + 3, 6.8, { color: C.muted, maxW: cw6 - vw - 14 });
+      });
+      y += 2 * ch + 10;
+    }
+
+    // Shift table
+    const cols = REPORT_COLUMNS.map(([h, w]) => ({ h, w: CW * w / 100 }));
+    let cx = M;
+    cols.forEach(c => { c.x = cx; cx += c.w; });
+    const rightCol = i => i === 0 || (i >= 5 && i <= 7);
+    const tableHeader = () => {
+      page.rect(M, y, CW, 13, C.head);
+      cols.forEach((c, i) => page.text(c.h.toUpperCase(), rightCol(i) ? c.x + c.w - 4 : c.x + 4, y + 3.5, 6.5, { bold: true, color: '#ffffff', align: rightCol(i) ? 'right' : 'left', maxW: c.w - 6 }));
+      y += 13;
+    };
+    page.text('Shift Details', M, y, 8.5, { bold: true });
+    y += 13;
+    tableHeader();
+    const rows = sum.entries.filter(e => !e.active).slice().sort((a, b) => a.start - b.start);
+    const ROW = 10.5;
+    rows.forEach((e, i) => {
+      if (y + ROW > BOTTOM) { newPage(true); tableHeader(); }
+      if (i % 2 === 1) page.rect(M, y, CW, ROW, C.zebra);
+      page.line(M, y + ROW, M + CW, y + ROW, 0.4, C.line);
+      const color = e.excluded ? C.faded : C.text;
+      const cell = (ci, text, opt = {}) => {
+        const c = cols[ci];
+        const right = rightCol(ci);
+        page.text(text, right ? c.x + c.w - 4 : c.x + 4, y + 2.4, 7, Object.assign({ color, maxW: c.w - 8, align: right ? 'right' : 'left' }, opt));
+      };
+      cell(0, String(i + 1));
+      cell(1, fmtDate(e.start));
+      cell(2, e.kind === 'auto' ? 'Punch' : 'Manual', { bold: true, color: e.kind === 'auto' ? '#1e40af' : '#5b21b6' });
+      cell(3, timeRange(e.start, e.end), { strike: e.excluded });
+      cell(4, pdfLocation(e));
+      cell(5, e.unpaidBreakMs || e.paidBreakMs ? fmtDur(e.unpaidBreakMs + e.paidBreakMs) : '—');
+      cell(6, fmtHours(e.paidMs / HOUR_MS), { strike: e.excluded });
+      cell(7, money(e.excluded ? 0 : e.pay), { bold: !e.excluded });
+      cell(8, pdfNotes(e), { color: e.excluded ? C.faded : C.muted });
+      y += ROW;
+    });
+    if (!rows.length) { page.text('No completed shifts in this period.', M + CW / 2, y + 6, 8, { align: 'center', color: C.muted }); y += 22; }
+    else y += 4;
+    const running = sum.entries.filter(e => e.active).length;
+    if (running) {
+      if (y + 12 > BOTTOM) newPage(true);
+      page.text(`${running} running shift${running > 1 ? 's are' : ' is'} not included until punched out.`, M, y + 2, 7, { color: C.muted });
+      y += 12;
+    }
+
+    // Edit history
+    const edits = collectEdits(rows);
+    if (edits.length) {
+      if (y + 40 > BOTTOM) newPage(true);
+      page.text('Edit History', M, y + 4, 8.5, { bold: true });
+      y += 17;
+      const ec = [[0, 0.16], [0.16, 0.10], [0.26, 0.07], [0.33, 0.47], [0.80, 0.20]];
+      const eh = ['Edited', 'Shift', 'Type', 'Change', 'Reason'];
+      const editHeader = () => { page.rect(M, y, CW, 12, C.soft); eh.forEach((h, i) => page.text(h, M + ec[i][0] * CW + 4, y + 3, 6.8, { bold: true })); y += 12; };
+      editHeader();
+      edits.forEach(ed => {
+        if (y + ROW > BOTTOM) { newPage(true); editHeader(); }
+        [fmtDateTime(ed.when), ed.shift, ed.type, ed.change, ed.reason].forEach((v, i) => page.text(v, M + ec[i][0] * CW + 4, y + 2.4, 6.8, { maxW: ec[i][1] * CW - 8 }));
+        page.line(M, y + ROW, M + CW, y + ROW, 0.4, C.line);
+        y += ROW;
+      });
+      y += 6;
+    }
+
+    // Signatures
+    if (y + 30 > BOTTOM) newPage(true);
+    y += 16;
+    const sw = (CW - 40) / 2;
+    page.line(M, y, M + sw, y, 0.8, C.text);
+    page.line(M + sw + 40, y, M + CW, y, 0.8, C.text);
+    page.text('Employee signature & date', M, y + 4, 7, { color: C.muted });
+    page.text('Verified by & date', M + sw + 40, y + 4, 7, { color: C.muted });
+
+    // Footer on every page
+    pages.forEach((pg, i) => {
+      pg.line(M, PDF.H - M - 4, M + CW, PDF.H - M - 4, 0.5, C.line);
+      pg.text(`Generated with GPS Work Log Lite · Developed by ${DEVELOPER} · Pay amounts are estimates, not an official payroll record.`, M, PDF.H - M, 6.5, { color: C.muted, maxW: CW - 70 });
+      pg.text(`Page ${i + 1} of ${pages.length}`, M + CW, PDF.H - M, 6.5, { color: C.muted, align: 'right' });
+    });
+
+    return { bytes: pdfAssemble(pages, logoImg), fileName: reportFileBase(p) + '.pdf', title: `Work Report ${p.text}`, pages: pages.length };
+  }
+  function bytesToBase64(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  /** Saves binary files (PDF). In the iOS app the bytes go to the native share sheet as base64. */
+  async function saveBinary(name, bytes, type) {
+    if (IOS_APP) { nativePost({ action: 'save', name, mime: type, content: bytesToBase64(bytes), encoding: 'base64' }); return; }
+    await saveFile(name, bytes, type);
+  }
+  async function downloadPdf() {
+    closeModal('downloadModal');
+    try {
+      const r = await buildReportPdf();
+      await saveBinary(r.fileName, r.bytes, 'application/pdf');
+      toast(`PDF ready · ${r.pages} page${r.pages === 1 ? '' : 's'}`);
+    } catch (err) {
+      console.error(err);
+      showMessage('The PDF could not be created. Try the Web page option instead.', 'Download', 'error');
+    }
   }
 
   /* =========================================================
@@ -1686,7 +2116,7 @@
   }
   function exportCsv() {
     const sum = summarize(getPeriod());
-    const header = ['Type', 'Date', 'Start', 'End', 'Status', 'On clock (h)', 'Paid break (min)', 'Unpaid break (min)', 'Paid hours', 'Regular hours', 'Overtime hours', 'Estimated pay', 'Employee', 'In / entry address', 'In latitude', 'In longitude', 'Out address', 'Out latitude', 'Out longitude', 'Notes'];
+    const header = ['Type', 'Date', 'Start', 'End', 'Status', 'On clock (h)', 'Paid break (min)', 'Unpaid break (min)', 'Paid hours', 'Regular hours', 'Overtime hours', 'Estimated pay', 'Payment', 'Paid on', 'Employee', 'In / entry address', 'In latitude', 'In longitude', 'Out address', 'Out latitude', 'Out longitude', 'Notes'];
     const rows = sum.entries.slice().sort((a, b) => a.start - b.start).map(e => {
       const notes = [];
       e.gps.forEach(g => notes.push(`GPS issue at punch ${String(g.type || '').includes('punch_in') ? 'in' : 'out'}${g.userNote ? ': ' + g.userNote : ''}`));
@@ -1700,14 +2130,16 @@
         e.active ? 'Running' : (e.excluded ? 'Excluded' : 'Counted'),
         fmtHours(e.grossMs / HOUR_MS), Math.round(e.paidBreakMs / 60000), Math.round(e.unpaidBreakMs / 60000),
         fmtHours(e.paidMs / HOUR_MS), fmtHours(e.regularHours || 0), fmtHours(e.overtimeHours || 0),
-        (e.active || e.excluded ? 0 : e.pay).toFixed(2), e.employee || '',
+        (e.active || e.excluded ? 0 : e.pay).toFixed(2),
+        e.active || e.excluded ? '' : (e.paidOn ? 'Paid' : 'Not paid'), e.paidOn || '',
+        e.employee || '',
         e.inLoc ? locText(e.inLoc) : '', e.inLoc ? e.inLoc.latitude : '', e.inLoc ? e.inLoc.longitude : '',
         e.outLoc ? locText(e.outLoc) : '', e.outLoc ? e.outLoc.latitude : '', e.outLoc ? e.outLoc.longitude : '',
         notes.join(' | ')
       ];
     });
     rows.push([]);
-    rows.push(['Totals', sum.period.text, '', '', `${sum.counted.length} counted`, fmtHours(sum.grossMs / HOUR_MS), Math.round(sum.paidBreakMs / 60000), Math.round(sum.unpaidBreakMs / 60000), fmtHours(sum.paidMs / HOUR_MS), fmtHours(sum.regularHours), fmtHours(sum.overtimeHours), sum.wages.toFixed(2), '', '', '', '', '', '', '', `Tips ${sum.tips.toFixed(2)} | Bonus ${sum.bonus.toFixed(2)} | Deductions ${sum.deductions.toFixed(2)} | Estimated total ${sum.total.toFixed(2)}`]);
+    rows.push(['Totals', sum.period.text, '', '', `${sum.counted.length} counted`, fmtHours(sum.grossMs / HOUR_MS), Math.round(sum.paidBreakMs / 60000), Math.round(sum.unpaidBreakMs / 60000), fmtHours(sum.paidMs / HOUR_MS), fmtHours(sum.regularHours), fmtHours(sum.overtimeHours), sum.wages.toFixed(2), `${sum.unpaidCount} not paid`, '', '', '', '', '', '', '', '', `Tips ${sum.tips.toFixed(2)} | Bonus ${sum.bonus.toFixed(2)} | Deductions ${sum.deductions.toFixed(2)} | Estimated total ${sum.total.toFixed(2)}`]);
     const csv = '﻿' + [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
     saveFile(`work-log_${toDateInput(sum.period.start)}_to_${toDateInput(addDays(sum.period.end, -1))}.csv`, csv, 'text/csv;charset=utf-8');
     toast(`CSV exported · ${sum.entries.length} record${sum.entries.length === 1 ? '' : 's'}`);
@@ -1720,7 +2152,8 @@
       payOptions: readJSON(KEYS.payOptions, {}),
       reportPeriodType: range.type, reportWeekStart: String(range.weekStart),
       customReportStart: range.start, customReportEnd: range.end,
-      reportLogo: logo
+      reportLogo: logo,
+      payments
     };
     saveFile(`gps-work-log-backup_${toDateInput(new Date())}.json`, JSON.stringify(data, null, 2), 'application/json');
     toast('Backup downloaded · keep it somewhere safe');
@@ -1761,8 +2194,9 @@
         if (data.customReportStart != null) write(KEYS.customStart, String(data.customReportStart));
         if (data.customReportEnd != null) write(KEYS.customEnd, String(data.customReportEnd));
         if (data.reportLogo && typeof data.reportLogo === 'object') write(KEYS.logo, data.reportLogo);
+        write(KEYS.payments, Array.isArray(data.payments) ? data.payments : []);
       }
-      settings = loadSettings(); profile = loadProfile(); pay = loadPay(); range = loadRange(); logo = loadLogo();
+      settings = loadSettings(); profile = loadProfile(); pay = loadPay(); range = loadRange(); logo = loadLogo(); payments = loadPayments();
       startAwayWatch();
       renderAll();
       toast('Backup restored');
@@ -1779,7 +2213,7 @@
     stopAwayWatch();
     Object.entries(KEYS).forEach(([name, key]) => { if (name !== 'noticeSeen') { try { localStorage.removeItem(key); } catch { /* ignore */ } } });
     shifts = []; manual = { shifts: [] };
-    settings = loadSettings(); profile = loadProfile(); pay = loadPay(); range = loadRange(); logo = loadLogo();
+    settings = loadSettings(); profile = loadProfile(); pay = loadPay(); range = loadRange(); logo = loadLogo(); payments = loadPayments();
     columnPx = null;
     openCards.clear();
     renderAll();
@@ -1859,6 +2293,100 @@
   /* =========================================================
      Events
      ========================================================= */
+
+  /* =========================================================
+     Payments: record that shifts were paid
+     ========================================================= */
+  let paymentDraft = { keys: [], amountTouched: false };
+  function openPayment(keys) {
+    const sum = summarize(getPeriod());
+    const list = keys
+      ? allEntries().filter(e => keys.includes(`${e.kind}:${e.id}`) && !e.active && !e.excluded && !e.paidOn)
+      : sum.counted.filter(e => !e.paidOn);
+    // pay for entries outside the selected period comes from their own period summary
+    const payOf = e => { const hit = sum.counted.find(c => c.kind === e.kind && c.id === e.id); return hit ? hit.pay : cents(e.paidMs / HOUR_MS * pay.hourlyRate); };
+    if (!list.length) { toast('Nothing to mark as paid in this period.'); return; }
+    paymentDraft = { keys: list.map(e => `${e.kind}:${e.id}`), amountTouched: false, pay: Object.fromEntries(list.map(e => [`${e.kind}:${e.id}`, payOf(e)])) };
+    $('paymentList').innerHTML = list.sort((a, b) => a.start - b.start).map(e => {
+      const key = `${e.kind}:${e.id}`;
+      return `<label class="pay-row"><input type="checkbox" data-pay-key="${escapeHtml(key)}" checked />
+        <span class="pay-row-main"><strong>${escapeHtml(fmtDay(e.start))}${e.kind === 'manual' ? ' <span class="pill manual">Manual</span>' : ''}</strong><small>${escapeHtml(timeRange(e.start, e.end))} · ${fmtDur(e.paidMs)}</small></span>
+        <strong class="pay-row-amt">${money(paymentDraft.pay[key])}</strong></label>`;
+    }).join('');
+    $('paymentAll').checked = true;
+    $('paymentAll').closest('label').hidden = list.length < 2;
+    $('paymentDate').value = toDateInput(new Date());
+    $('paymentNote').value = '';
+    updatePaymentTotal();
+    openModal('paymentModal', '#paymentDate');
+  }
+  function selectedPaymentKeys() {
+    return [...document.querySelectorAll('#paymentList [data-pay-key]')].filter(c => c.checked).map(c => c.dataset.payKey);
+  }
+  function updatePaymentTotal() {
+    const keys = selectedPaymentKeys();
+    const total = cents(keys.reduce((a, k) => a + (paymentDraft.pay[k] || 0), 0));
+    if (!paymentDraft.amountTouched) $('paymentAmount').value = total.toFixed(2);
+    $('paymentSummary').textContent = `${keys.length} shift${keys.length === 1 ? '' : 's'} selected · estimated ${money(total)}`;
+    $('savePaymentBtn').disabled = !keys.length;
+    const all = document.querySelectorAll('#paymentList [data-pay-key]');
+    $('paymentAll').checked = keys.length === all.length;
+  }
+  function savePayment() {
+    const keys = selectedPaymentKeys();
+    if (!keys.length) { showMessage('Select at least one shift.', 'Record payment'); return; }
+    const date = $('paymentDate').value;
+    if (!parseDateInput(date)) { showMessage('Choose the date you were paid.', 'Record payment'); return; }
+    if (parseDateInput(date) > new Date()) { showMessage('The payment date cannot be in the future.', 'Record payment'); return; }
+    const payment = {
+      id: 'pay_' + uid(), date,
+      amount: Math.round(clampNum($('paymentAmount').value, 0, 1e7, 0) * 100) / 100,
+      note: str($('paymentNote').value).slice(0, 200),
+      createdAt: new Date().toISOString(),
+      shifts: keys
+    };
+    keys.forEach(k => { const rec = recordByKey(k); if (rec) rec.payment = { id: payment.id, paidOn: date }; });
+    payments.push(payment);
+    saveShifts(); persistManual(); savePayments();
+    closeModal('paymentModal');
+    renderAll();
+    toast(`Marked ${keys.length} shift${keys.length === 1 ? '' : 's'} as paid`);
+  }
+  async function unmarkPaid(key) {
+    const rec = recordByKey(key);
+    if (!rec || !rec.payment) return;
+    const ok = await confirmAction({ title: 'Mark as not paid?', text: 'This shift will show as Not paid again. The rest of that payment record stays as it is.', okText: 'Mark as not paid', danger: false });
+    if (!ok) return;
+    const pmt = paymentFor(rec);
+    delete rec.payment;
+    if (pmt) {
+      pmt.shifts = pmt.shifts.filter(k => k !== key);
+      if (!pmt.shifts.length) payments = payments.filter(p => p !== pmt);
+    }
+    saveShifts(); persistManual(); savePayments();
+    renderAll();
+    toast('Marked as not paid');
+  }
+
+  /* ---------- Bottom tab bar (phones) ---------- */
+  function scrollToSection(selector) {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    const offset = (document.querySelector('.topbar') || { offsetHeight: 0 }).offsetHeight + 10;
+    const top = selector === '.clock-panel' ? 0 : el.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+  function updateTabs() {
+    const history = document.querySelector('.history-panel');
+    const inHistory = !!history && history.getBoundingClientRect().top < window.innerHeight * 0.45;
+    document.querySelectorAll('.tabbar .tab').forEach(t => {
+      const a = t.dataset.action;
+      t.classList.toggle('active', (a === 'go-history' && inHistory) || (a === 'go-clock' && !inHistory));
+    });
+  }
+  let tabFrame = 0;
+  window.addEventListener('scroll', () => { if (!tabFrame) tabFrame = requestAnimationFrame(() => { tabFrame = 0; updateTabs(); }); }, { passive: true });
+
   const actions = {
     'punch-in': punchIn,
     'punch-out': punchOut,
@@ -1878,7 +2406,18 @@
     'save-reason': saveReason,
     'open-report': openReport,
     'print-report': printReport,
-    'download-report': downloadReport,
+    'download-report': () => openModal('downloadModal'),
+    'download-pdf': downloadPdf,
+    'record-payment': () => openPayment(null),
+    'mark-paid': el => openPayment([el.dataset.key]),
+    'unmark-paid': el => unmarkPaid(el.dataset.key),
+    'save-payment': savePayment,
+    'share-pdf': () => { closeModal('downloadModal'); shareReport(); },
+    'download-html': () => { closeModal('downloadModal'); downloadReport(); },
+    'download-csv': () => { closeModal('downloadModal'); exportCsv(); },
+    'go-clock': () => scrollToSection('.clock-panel'),
+    'go-history': () => scrollToSection('.history-panel'),
+    'open-menu': openSidebar,
     'share-report': shareReport,
     'reset-columns': resetColumns,
     'export-csv': exportCsv,
@@ -1920,6 +2459,19 @@
     const closer = t.closest('[data-close]');
     if (closer) { const m = closer.closest('.modal'); if (m) closeModal(m.id); return; }
     if (t.classList.contains('modal') && t.id !== 'termsModal') { closeModal(t.id); return; }
+
+    const dayChip = t.closest('[data-manual-day]');
+    if (dayChip) {
+      $('manualDate').value = toDateInput(addDays(new Date(), Number(dayChip.dataset.manualDay)));
+      updateManualDuration();
+      return;
+    }
+    const breakChip = t.closest('[data-manual-break]');
+    if (breakChip) {
+      $('manualBreak').value = breakChip.dataset.manualBreak;
+      updateManualDuration();
+      return;
+    }
 
     const filter = t.closest('[data-history-filter]');
     if (filter) { historyFilter = filter.dataset.historyFilter; renderHistory(); return; }
@@ -1977,7 +2529,16 @@
       renderLogoChoice();
     }
   });
-  ['manualStart', 'manualEnd', 'manualBreak'].forEach(id => $(id).addEventListener('input', updateManualDuration));
+  $('paymentList').addEventListener('change', updatePaymentTotal);
+  $('paymentAll').addEventListener('change', () => {
+    document.querySelectorAll('#paymentList [data-pay-key]').forEach(c => { c.checked = $('paymentAll').checked; });
+    updatePaymentTotal();
+  });
+  $('paymentAmount').addEventListener('input', () => { paymentDraft.amountTouched = true; });
+  ['manualDate', 'manualStartTime', 'manualEndTime', 'manualBreak'].forEach(id => {
+    $(id).addEventListener('input', updateManualDuration);
+    $(id).addEventListener('change', updateManualDuration);
+  });
   $('storeName').addEventListener('input', () => { if ((pendingLogo || logo).mode === 'badge') renderLogoChoice(); });
   $('addressSearchInput').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); searchAddress(); } });
   $('logoUploadInput').addEventListener('change', handleLogoUpload);
@@ -2012,7 +2573,7 @@
     if (!ev.key || Object.values(KEYS).includes(ev.key)) {
       shifts = normalizeShifts(readJSON(KEYS.shifts, []));
       manual = normalizeManual(readJSON(KEYS.manual, { shifts: [] }));
-      settings = loadSettings(); profile = loadProfile(); pay = loadPay(); range = loadRange(); logo = loadLogo();
+      settings = loadSettings(); profile = loadProfile(); pay = loadPay(); range = loadRange(); logo = loadLogo(); payments = loadPayments();
       startAwayWatch();
       renderAll();
     }

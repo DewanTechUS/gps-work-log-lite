@@ -6,11 +6,11 @@
   <title>GPS Work Log Lite · by Dewan Mahmud</title>
   <meta name="description" content="GPS Work Log Lite — punch in and out with GPS, track breaks, manual shifts, estimated pay and printable work reports. Works offline on phone, tablet and desktop." />
   <meta name="author" content="Dewan Mahmud" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="color-scheme" content="light" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Work Log" />
   <meta name="format-detection" content="telephone=no" />
   <meta property="og:type" content="website" />
@@ -111,6 +111,14 @@
         <a class="nav-item" href="privacy.html"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Privacy Policy</a>
         <a class="nav-item" href="support.html"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>Help &amp; Support</a>
       </div>
+      <footer class="app-footer sidebar-foot">
+        <img src="assets/app-logo.png" alt="" width="32" height="32" />
+        <div>
+          <strong>GPS Work Log Lite</strong>
+          <span>Developed by Dewan Mahmud</span>
+          <span>© <span id="footerYear">2026</span> Dewan Mahmud. All rights reserved.</span>
+        </div>
+      </footer>
     </nav>
     <div id="sidebarScrim" class="sidebar-scrim" data-action="close-menu" hidden></div>
 
@@ -127,6 +135,11 @@
             <strong id="liveCounterTime" class="live-timer">0:00:00</strong>
             <small id="liveBreakTime" class="live-meta">Punch in to start tracking your shift.</small>
           </div>
+          <dl id="shiftFacts" class="shift-facts" hidden>
+            <div><dt>Started</dt><dd id="factStarted">—</dd></div>
+            <div><dt>Break</dt><dd id="factBreak">—</dd></div>
+            <div><dt>Earned</dt><dd id="factEarned">—</dd></div>
+          </dl>
         </div>
 
         <div class="punch-grid">
@@ -186,11 +199,18 @@
           </div>
         </div>
 
-        <div class="stats-grid">
+        <div class="stats-grid" id="statsGrid">
           <div class="stat"><span>Paid hours</span><strong id="statPaidHours">0h 00m</strong><small id="statShiftCount">0 shifts</small></div>
           <div class="stat"><span>Today</span><strong id="statToday">0h 00m</strong><small>Includes running shift</small></div>
           <div class="stat"><span>Estimated wages</span><strong id="statWages">$0.00</strong><small id="statOvertime">No overtime</small></div>
           <div class="stat stat-accent"><span>Estimated total</span><strong id="statTotal">$0.00</strong><small id="statAdjustments">Tips, bonus &amp; deductions</small></div>
+        </div>
+        <div class="pay-status">
+          <div class="pay-status-text">
+            <span class="pay-status-label">Payment status</span>
+            <span id="payStatusText">—</span>
+          </div>
+          <button id="recordPaymentBtn" class="btn ghost btn-sm" type="button" data-action="record-payment">Record payment</button>
         </div>
       </section>
 
@@ -202,6 +222,7 @@
             <button type="button" role="tab" data-history-filter="all" aria-selected="true">All</button>
             <button type="button" role="tab" data-history-filter="auto" aria-selected="false">Punch</button>
             <button type="button" role="tab" data-history-filter="manual" aria-selected="false">Manual</button>
+            <button type="button" role="tab" data-history-filter="unpaid" aria-selected="false">Not paid</button>
           </div>
         </div>
         <p id="historySummary" class="history-summary">—</p>
@@ -215,14 +236,13 @@
     </main>
   </div>
 
-  <footer class="app-footer">
-    <img src="assets/app-logo.png" alt="" width="40" height="40" />
-    <div>
-      <strong>GPS Work Log Lite · Developed by Dewan Mahmud</strong>
-      <span>© <span id="footerYear">2026</span> Dewan Mahmud · All rights reserved</span>
-      <span class="footer-links"><a href="privacy.html">Privacy Policy</a> · <a href="support.html">Help &amp; Support</a></span>
-    </div>
-  </footer>
+  <!-- Phone: fixed bottom tab bar (stays in place like the header) -->
+  <nav class="tabbar" aria-label="Quick navigation">
+    <button type="button" class="tab active" data-action="go-clock"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span>Clock</span></button>
+    <button type="button" class="tab" data-action="go-history"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg><span>History</span></button>
+    <button type="button" class="tab" data-action="open-report"><svg class="ic" aria-hidden="true"><use href="#i-report"/></svg><span>Report</span></button>
+    <button type="button" class="tab" data-action="open-menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
+  </nav>
 
   <input id="restoreInput" type="file" accept="application/json,.json" hidden />
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
@@ -258,13 +278,66 @@
           </label>
         </div>
         <div class="report-actions">
-          <button class="btn primary btn-sm" type="button" data-action="print-report" title="Print the report or save it as a PDF">Print / PDF</button>
-          <button class="btn ghost btn-sm" type="button" data-action="download-report" title="Download the report as a file you can open anywhere">Download</button>
-          <button class="btn ghost btn-sm" type="button" data-action="share-report">Share</button>
+          <button class="btn primary btn-sm" type="button" data-action="download-report" title="Download the report as PDF, web page or spreadsheet">Download</button>
+          <button class="btn ghost btn-sm" type="button" data-action="print-report" title="Print the report">Print</button>
+          <button class="btn ghost btn-sm" type="button" data-action="share-report" title="Share the report as a PDF file">Share PDF</button>
           <button class="btn ghost btn-sm desktop-only" type="button" data-action="reset-columns">Reset Columns</button>
         </div>
       </div>
       <div id="reportPreview" class="report-preview"></div>
+    </div>
+  </div>
+
+  <!-- Record payment -->
+  <div id="paymentModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="paymentTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div><p class="kicker">Payments</p><h2 id="paymentTitle">Record a payment</h2></div>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="form-intro">Choose the shifts this payment covers. They will show as <b>Paid</b> in your history and reports.</p>
+        <label class="check select-all"><input id="paymentAll" type="checkbox" checked /> <span>Select all</span></label>
+        <div id="paymentList" class="payment-list"></div>
+        <p id="paymentSummary" class="payment-summary">—</p>
+        <div class="form-grid">
+          <label class="field"><span>Date paid</span><input id="paymentDate" type="date" /></label>
+          <label class="field"><span>Amount received ($)</span><input id="paymentAmount" type="number" min="0" step="0.01" inputmode="decimal" /></label>
+          <label class="field full"><span>Note <em class="optional">(optional)</em></span><input id="paymentNote" type="text" placeholder="e.g. Direct deposit, Check #1042, Cash" /></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button id="savePaymentBtn" class="btn primary" type="button" data-action="save-payment">Mark as paid</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Download choices -->
+  <div id="downloadModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="downloadTitle" hidden>
+    <div class="modal-card choice-card">
+      <div class="modal-head">
+        <div><p class="kicker">Download report</p><h2 id="downloadTitle">Choose a file type</h2></div>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-body choice-list">
+        <button type="button" class="choice" data-action="download-pdf">
+          <span class="choice-ic pdf" aria-hidden="true">PDF</span>
+          <span class="choice-text"><strong>PDF document</strong><small>Best for printing, email and sharing. One month fits on one page.</small></span>
+        </button>
+        <button type="button" class="choice" data-action="share-pdf">
+          <span class="choice-ic share" aria-hidden="true">PDF</span>
+          <span class="choice-text"><strong>Share PDF</strong><small>Send it by email, text message, WhatsApp, Drive and more.</small></span>
+        </button>
+        <button type="button" class="choice" data-action="download-html">
+          <span class="choice-ic html" aria-hidden="true">HTML</span>
+          <span class="choice-text"><strong>Web page</strong><small>Opens in any browser. Map links stay clickable.</small></span>
+        </button>
+        <button type="button" class="choice" data-action="download-csv">
+          <span class="choice-ic csv" aria-hidden="true">CSV</span>
+          <span class="choice-text"><strong>Spreadsheet</strong><small>For Excel, Numbers or Google Sheets.</small></span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -388,25 +461,52 @@
         <h2 id="manualTitle">New Manual Shift</h2>
         <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
       </div>
-      <div class="modal-body form-grid">
-        <label class="field full"><span>Employee</span><input id="manualEmployee" type="text" autocomplete="name" placeholder="Employee name" /></label>
-        <label class="field"><span>Start</span><input id="manualStart" type="datetime-local" /></label>
-        <label class="field"><span>End</span><input id="manualEnd" type="datetime-local" /></label>
-        <label class="field"><span>Unpaid break (minutes)</span><input id="manualBreak" type="number" min="0" step="1" inputmode="numeric" placeholder="0" /></label>
-        <div class="field">
-          <span>Duration</span>
-          <output id="manualDuration" class="output-box">—</output>
-        </div>
-        <div class="location-box full">
-          <div>
-            <strong>Entry location</strong>
-            <span id="manualLocationStatus">Not captured</span>
+      <div class="modal-body form-grid manual-form">
+        <p class="full form-intro">Add a shift you forgot to punch. Pick the day, then the times you worked.</p>
+        <div class="field full">
+          <span id="manualDateLabel">Day</span>
+          <div class="date-row">
+            <input id="manualDate" type="date" aria-labelledby="manualDateLabel" />
+            <div class="chips" role="group" aria-label="Quick day">
+              <button type="button" class="chip" data-manual-day="0">Today</button>
+              <button type="button" class="chip" data-manual-day="-1">Yesterday</button>
+            </div>
           </div>
-          <button class="btn ghost btn-sm" type="button" data-action="manual-capture-location">Capture GPS</button>
         </div>
-        <label class="field full"><span>Notes</span><textarea id="manualNotes" rows="2" placeholder="Optional"></textarea></label>
-        <label class="field full" id="manualReasonField" hidden><span>Reason for edit</span><textarea id="manualReason" rows="2" placeholder="Required for transparency"></textarea></label>
-        <label class="check full"><input id="manualExclude" type="checkbox" /> Exclude from totals (stays visible, marked Excluded)</label>
+        <label class="field"><span>Start time</span><input id="manualStartTime" type="time" /></label>
+        <label class="field"><span>End time</span><input id="manualEndTime" type="time" /></label>
+        <div class="field full">
+          <span id="manualBreakLabel">Unpaid break</span>
+          <div class="chips" role="group" aria-labelledby="manualBreakLabel">
+            <button type="button" class="chip" data-manual-break="0">None</button>
+            <button type="button" class="chip" data-manual-break="15">15 min</button>
+            <button type="button" class="chip" data-manual-break="30">30 min</button>
+            <button type="button" class="chip" data-manual-break="45">45 min</button>
+            <button type="button" class="chip" data-manual-break="60">1 hour</button>
+            <label class="chip-input"><input id="manualBreak" type="number" min="0" max="600" step="1" inputmode="numeric" placeholder="0" aria-label="Break minutes" /> min</label>
+          </div>
+        </div>
+        <div class="manual-total full" aria-live="polite">
+          <span>Paid time</span>
+          <strong id="manualDuration">—</strong>
+          <small id="manualSpan" class="muted"></small>
+        </div>
+        <label class="field full"><span>Notes <em class="optional">(optional)</em></span><textarea id="manualNotes" rows="2" placeholder="e.g. Covered the closing shift"></textarea></label>
+        <label class="field full" id="manualReasonField" hidden><span>Reason for this change</span><textarea id="manualReason" rows="2" placeholder="Required. Shown on the report for transparency."></textarea></label>
+        <details class="more-options full">
+          <summary>More options</summary>
+          <div class="more-body">
+            <label class="field"><span>Employee</span><input id="manualEmployee" type="text" autocomplete="name" placeholder="Employee name" /></label>
+            <div class="location-box">
+              <div>
+                <strong>Entry location</strong>
+                <span id="manualLocationStatus">Not captured</span>
+              </div>
+              <button class="btn ghost btn-sm" type="button" data-action="manual-capture-location">Capture GPS</button>
+            </div>
+            <label class="check"><input id="manualExclude" type="checkbox" /> Exclude from totals (stays visible, marked Excluded)</label>
+          </div>
+        </details>
       </div>
       <div class="modal-foot split">
         <button id="manualDeleteBtn" class="btn ghost danger-text" type="button" data-action="delete-manual" hidden>Delete</button>

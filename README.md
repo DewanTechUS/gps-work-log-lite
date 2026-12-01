@@ -14,7 +14,8 @@ Developed by **Dewan Mahmud**.
 - One-tap breaks, a paid-break allowance, and an automatic unpaid break
 - Manual shifts and edits, each with a required reason and an edit history on the report
 - Pay estimates with weekly overtime, tips, bonus, and deductions
-- Printable / PDF reports, a downloadable HTML report, and CSV export
+- Payment tracking: see which shifts were paid and what's still owed
+- One-tap PDF reports (one month per page) to download or share, plus HTML and CSV
 - Backup and restore to a file
 - Installable app with offline support
 - Private by design: all data stays on your device, with no accounts and no server

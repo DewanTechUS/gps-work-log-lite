@@ -1,7 +1,7 @@
 /* GPS Work Log Lite — service worker (offline support)
    Developed by Dewan Mahmud
    Bump CACHE_VERSION whenever any file in APP_SHELL changes. */
-const CACHE_VERSION = 'v2.3.0';
+const CACHE_VERSION = 'v2.4.0';
 const CACHE_NAME = `gps-work-log-lite-${CACHE_VERSION}`;
 const APP_SHELL = [
   './',
