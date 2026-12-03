@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.8';
+  const APP_VERSION = '2.4.9';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -1600,7 +1600,7 @@
         <div class="r-tile"><span>Hours worked</span><strong>${fmtHours(sum.paidMs / HOUR_MS)}</strong><small>${fmtDur(sum.paidMs)}</small></div>
         <div class="r-tile"><span>Shifts counted</span><strong>${sum.counted.length}</strong><small>${sum.autoCount} punch · ${sum.manualCount} manual${sum.excludedCount ? ` · ${sum.excludedCount} excluded` : ''}</small></div>
         <div class="r-tile"><span>Estimated wages</span><strong>${money(sum.wages)}</strong><small>${sum.overtimeHours > 0 ? `incl. ${fmtHours(sum.overtimeHours)} h overtime` : 'No overtime'}</small></div>
-        <div class="r-tile ${sum.unpaidCount ? 'owed' : ''}"><span>Payment status</span><strong>${sum.counted.length && !sum.unpaidCount ? 'All paid' : money(sum.unpaidAmount) + ' owed'}</strong><small>${money(sum.paidAmount)} paid · ${sum.unpaidCount} shift${sum.unpaidCount === 1 ? '' : 's'} not paid</small></div>
+        <div class="r-tile ${sum.unpaidCount ? 'owed' : ''}"><span>Payment status</span><strong>${sum.counted.length && !sum.unpaidCount ? 'All paid' : money(sum.unpaidAmount)}</strong><small>${sum.unpaidCount ? `Owed for ${sum.unpaidCount} shift${sum.unpaidCount === 1 ? '' : 's'} · ` : ''}${money(sum.paidAmount)} paid</small></div>
         <div class="r-tile accent"><span>Estimated total</span><strong>${money(sum.total)}</strong><small>Wages + tips + bonus − deductions</small></div>
       </div>
 
