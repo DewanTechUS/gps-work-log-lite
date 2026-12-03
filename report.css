@@ -105,6 +105,7 @@
   .work-report { padding: 16px; border-radius: 10px; }
   .r-head { flex-direction: column; }
   .r-tiles { grid-template-columns: 1fr 1fr; }
+  .r-tiles .r-tile:last-child { grid-column: 1 / -1; }   /* 5 tiles: the total spans the last row */
   .r-breakdown { grid-template-columns: 1fr; }
   .r-table-wrap { border: 0; overflow: visible; }
   .r-table, .r-table tbody, .r-table tr, .r-table td { display: block; width: 100% !important; }

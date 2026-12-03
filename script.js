@@ -4,12 +4,12 @@
    ---------------------------------------------------------
    Everything is stored locally (localStorage). Storage keys
    and record shapes are kept compatible with earlier versions
-   so existing users keep their data. See docs/ARCHITECTURE.md.
+   so existing users keep their data. See CLAUDE.md.
    ========================================================= */
 'use strict';
 
 (() => {
-  const APP_VERSION = '2.4.7';
+  const APP_VERSION = '2.4.8';
 
   /* ---------- Storage keys (do not rename: existing user data) ---------- */
   const KEYS = {
@@ -483,10 +483,17 @@
       unpaidCount: counted.filter(e => !e.paidOn).length
     };
   }
+  /** Time worked today. A shift that crosses midnight counts only the part after midnight. */
   function todayMs() {
-    const today = new Date().toDateString();
-    return allEntries().filter(e => new Date(e.start).toDateString() === today && !e.excluded)
-      .reduce((sum, e) => sum + (e.active ? e.workingMs : e.paidMs), 0);
+    const nowMs = Date.now();
+    const t0 = startOfDay(new Date(nowMs)).getTime(), t1 = t0 + DAY_MS;
+    return allEntries(nowMs).filter(e => !e.excluded).reduce((sum, e) => {
+      const end = e.active ? nowMs : e.end;
+      const from = Math.max(e.start, t0), to = Math.min(end, t1);
+      if (to <= from) return sum;
+      if (e.active) return sum + Math.max(0, (to - from) - recordedBreakMs(e.src, from, to));
+      return sum + (e.grossMs > 0 ? e.paidMs * (to - from) / e.grossMs : 0);
+    }, 0);
   }
 
   /* =========================================================
@@ -527,7 +534,8 @@
     document.body.classList.add('modal-open');
     closeSidebar();
     requestAnimationFrame(() => {
-      const target = (focusSelector && m.querySelector(focusSelector)) || visibleFocusables(m)[0];
+      // Focus the named field, otherwise the dialog itself (never the Close button first).
+      const target = (focusSelector && m.querySelector(focusSelector)) || m.querySelector('.modal-card') || visibleFocusables(m)[0];
       try { target && target.focus({ preventScroll: true }); } catch { /* ignore */ }
     });
   }
@@ -551,7 +559,7 @@
     $('messageText').textContent = text;
     const icon = $('messageIcon');
     icon.className = 'message-icon' + (type === 'error' ? ' error' : type === 'success' ? '' : ' warning');
-    icon.textContent = type === 'success' ? '✓' : '!';
+    icon.innerHTML = `<svg class="ic"><use href="#i-mark-${type === 'success' ? 'check' : 'alert'}"/></svg>`;
     openModal('messageModal');
   }
 
@@ -563,7 +571,8 @@
     const ok = $('confirmOkBtn');
     ok.textContent = okText;
     ok.className = 'btn ' + (danger ? 'danger' : 'primary');
-    openModal('confirmModal', '#confirmOkBtn');
+    // Destructive actions start on Cancel, so a stray Enter never deletes anything.
+    openModal('confirmModal', danger ? '#confirmModal [data-close]' : '#confirmOkBtn');
     return new Promise(resolve => { confirmResolver = resolve; });
   }
   function resolveConfirm(value) {
@@ -1019,10 +1028,8 @@
 
     $('historyList').innerHTML = list.map(e => {
       const key = `${e.kind}:${e.id}`;
-      const amount = e.active ? '—' : money(e.excluded ? e.potentialPay : e.pay);
-      const dur = e.active
-        ? `<small data-live-working>${fmtDur(e.workingMs)}</small>`
-        : `<small>${fmtDur(e.paidMs)} worked</small>`;
+      const amount = e.active ? `<span data-live-working>${fmtDur(e.workingMs)}</span>` : money(e.excluded ? e.potentialPay : e.pay);
+      const dur = e.active ? '<small>In progress</small>' : `<small>${fmtDur(e.paidMs)} worked</small>`;
       const rows = [];
       if (e.kind === 'auto') {
         const inIssue = e.gps.find(g => String(g.type || '').includes('punch_in'));
