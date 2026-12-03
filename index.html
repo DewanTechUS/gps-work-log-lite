@@ -61,6 +61,11 @@
       <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8.2 7 9.5 4-1.3 7-5.1 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
       <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17v.5"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+      <symbol id="i-mark-alert" viewBox="0 0 24 24"><path d="M12 5v9M12 18.75v.01"/></symbol>
+      <symbol id="i-mark-check" viewBox="0 0 24 24"><path d="m6.5 12.5 3.8 3.8 7.2-8.3"/></symbol>
+      <symbol id="i-mark-question" viewBox="0 0 24 24"><path d="M8.25 8.75a3.75 3.75 0 1 1 5.4 3.37c-1.05.5-1.65 1.3-1.65 2.4v.48M12 18.75v.01"/></symbol>
       <symbol id="i-empty" viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 13.5h7M8.5 16.5h4"/></symbol>
     </defs>
   </svg>
@@ -83,7 +88,7 @@
     <nav id="sidebar" class="sidebar" aria-label="Main menu">
       <div class="sidebar-head">
         <span>Menu</span>
-        <button class="icon-btn close-menu-btn" type="button" data-action="close-menu" aria-label="Close menu">×</button>
+        <button class="icon-btn close-btn" type="button" data-action="close-menu" aria-label="Close menu"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <details class="nav-group">
         <summary class="nav-label">Reports<svg class="ic chev" aria-hidden="true"><use href="#i-right"/></svg></summary>
@@ -122,7 +127,7 @@
       <footer class="app-footer sidebar-foot">
         <img src="assets/app-logo.png" alt="" width="24" height="24" />
         <div>
-          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.7</span></span></span>
+          <span><strong>GPS Work Log Lite</strong> <span class="foot-ver">v<span id="footerVersion">2.4.8</span></span></span>
           <span>© <span id="footerYear">2026</span> Dewan Mahmud</span>
         </div>
       </footer>
@@ -262,10 +267,10 @@
 
   <!-- Report -->
   <div id="reportModal" class="modal modal-full" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle" hidden>
-    <div class="modal-card report-modal-card">
+    <div tabindex="-1" class="modal-card report-modal-card">
       <div class="modal-head report-modal-head">
         <h2 id="reportModalTitle">Work Report</h2>
-        <button class="icon-btn" type="button" data-close aria-label="Close report">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close report"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="report-toolbar">
         <div class="range-bar compact" data-range-root>
@@ -301,10 +306,10 @@
 
   <!-- Record payment -->
   <div id="paymentModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="paymentTitle" hidden>
-    <div class="modal-card">
+    <div tabindex="-1" class="modal-card">
       <div class="modal-head">
         <div><p class="kicker">Payments</p><h2 id="paymentTitle">Record a payment</h2></div>
-        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body">
         <p class="form-intro">Choose the shifts this payment covers. They will show as <b>Paid</b> in your history and reports.</p>
@@ -326,10 +331,10 @@
 
   <!-- Download choices -->
   <div id="downloadModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="downloadTitle" hidden>
-    <div class="modal-card choice-card">
+    <div tabindex="-1" class="modal-card choice-card">
       <div class="modal-head">
         <div><p class="kicker">Download report</p><h2 id="downloadTitle">Choose a file type</h2></div>
-        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body choice-list">
         <button type="button" class="choice" data-action="download-pdf">
@@ -354,10 +359,10 @@
 
   <!-- Report setup -->
   <div id="reportSetupModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="reportSetupTitle" hidden>
-    <div class="modal-card">
+    <div tabindex="-1" class="modal-card">
       <div class="modal-head">
         <div><p class="kicker">Report Setup</p><h2 id="reportSetupTitle">Report Identity &amp; Location</h2></div>
-        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body form-grid">
         <label class="field"><span>Employee name</span><input id="employeeName" type="text" autocomplete="name" placeholder="Your name" /></label>
@@ -400,10 +405,10 @@
 
   <!-- Pay setup -->
   <div id="paySetupModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="paySetupTitle" hidden>
-    <div class="modal-card">
+    <div tabindex="-1" class="modal-card">
       <div class="modal-head">
         <div><p class="kicker">Pay Setup</p><h2 id="paySetupTitle">Rates, Breaks &amp; Adjustments</h2></div>
-        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body form-grid">
         <label class="field"><span>Hourly rate ($)</span><input id="hourlyRate" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" /></label>
@@ -443,10 +448,10 @@
 
   <!-- Edit punch shift -->
   <div id="editShiftModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="editShiftTitle" hidden>
-    <div class="modal-card">
+    <div tabindex="-1" class="modal-card">
       <div class="modal-head">
         <h2 id="editShiftTitle">Edit Punch Shift</h2>
-        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body form-grid">
         <p class="full muted">GPS locations stay locked. Every edit is kept in the shift's edit history and shown on reports.</p>
@@ -467,10 +472,10 @@
 
   <!-- Manual shift (new + edit) -->
   <div id="manualModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="manualTitle" hidden>
-    <div class="modal-card">
+    <div tabindex="-1" class="modal-card">
       <div class="modal-head">
         <h2 id="manualTitle">New Manual Shift</h2>
-        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body form-grid manual-form">
         <div class="manual-grid full">
@@ -499,7 +504,7 @@
         <label class="field full"><span>Notes <em class="optional">(optional)</em></span><textarea id="manualNotes" rows="2" placeholder="e.g. Covered the closing shift"></textarea></label>
         <label class="field full" id="manualReasonField" hidden><span>Reason for this change</span><textarea id="manualReason" rows="2" placeholder="Required. Shown on the report for transparency."></textarea></label>
         <details class="more-options full">
-          <summary>More options</summary>
+          <summary>More options<svg class="ic chev" aria-hidden="true"><use href="#i-down"/></svg></summary>
           <div class="more-body">
             <label class="field"><span>Employee</span><input id="manualEmployee" type="text" autocomplete="name" placeholder="Employee name" /></label>
             <div class="location-box">
@@ -525,8 +530,8 @@
 
   <!-- GPS failure -->
   <div id="gpsFailModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="gpsFailTitle" hidden>
-    <div class="modal-card message-card">
-      <div class="message-icon warning" aria-hidden="true">!</div>
+    <div tabindex="-1" class="modal-card message-card">
+      <div class="message-icon warning" aria-hidden="true"><svg class="ic"><use href="#i-mark-alert"/></svg></div>
       <h2 id="gpsFailTitle">Location Unavailable</h2>
       <p id="gpsFailText" class="muted">The app could not read your location.</p>
       <p class="muted">You can continue without GPS. The record will be marked <b>GPS issue</b> on the report.</p>
@@ -541,10 +546,10 @@
 
   <!-- Away reason -->
   <div id="reasonModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="reasonTitle" hidden>
-    <div class="modal-card">
+    <div tabindex="-1" class="modal-card">
       <div class="modal-head">
         <h2 id="reasonTitle">Away From Work Location</h2>
-        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body">
         <p class="muted">Choose a reason. It is saved with the shift and its GPS check.</p>
@@ -567,10 +572,10 @@
 
   <!-- Work status checks -->
   <div id="statusModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="statusTitle" hidden>
-    <div class="modal-card">
+    <div tabindex="-1" class="modal-card">
       <div class="modal-head">
         <h2 id="statusTitle">Work Status Checks</h2>
-        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+        <button class="icon-btn close-btn" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body"><ul id="statusList" class="status-list"></ul></div>
       <div class="modal-foot"><button class="btn primary" type="button" data-close>OK</button></div>
@@ -579,8 +584,8 @@
 
   <!-- Terms / backup notice -->
   <div id="termsModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="termsTitle" hidden>
-    <div class="modal-card message-card">
-      <div class="message-icon warning" aria-hidden="true">!</div>
+    <div tabindex="-1" class="modal-card message-card">
+      <div class="message-icon warning" aria-hidden="true"><svg class="ic"><use href="#i-mark-alert"/></svg></div>
       <h2 id="termsTitle">Backup &amp; Accuracy Notice</h2>
       <p><strong>GPS Work Log Lite stores your records only on this device.</strong> Nothing is uploaded to a server.</p>
       <ul class="notice-list">
@@ -594,8 +599,8 @@
 
   <!-- Message -->
   <div id="messageModal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="messageTitle" aria-describedby="messageText" hidden>
-    <div class="modal-card message-card">
-      <div id="messageIcon" class="message-icon" aria-hidden="true">!</div>
+    <div tabindex="-1" class="modal-card message-card">
+      <div id="messageIcon" class="message-icon" aria-hidden="true"><svg class="ic"><use href="#i-mark-alert"/></svg></div>
       <h2 id="messageTitle">Notice</h2>
       <p id="messageText" class="pre-line"></p>
       <div class="modal-foot"><button class="btn primary" type="button" data-close>OK</button></div>
@@ -604,8 +609,8 @@
 
   <!-- Confirm -->
   <div id="confirmModal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText" hidden>
-    <div class="modal-card message-card">
-      <div class="message-icon warning" aria-hidden="true">?</div>
+    <div tabindex="-1" class="modal-card message-card">
+      <div class="message-icon warning" aria-hidden="true"><svg class="ic"><use href="#i-mark-question"/></svg></div>
       <h2 id="confirmTitle">Please Confirm</h2>
       <p id="confirmText"></p>
       <div class="modal-foot">
